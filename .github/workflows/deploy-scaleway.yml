@@ -177,7 +177,7 @@ jobs:
             [ "$i" = 18 ] && { scw container container redeploy "$ID" region="$REGION" > /dev/null || true; }
             sleep 10
           done
-          [ -n "$ok" ] || { echo "::error::Le commit $SHA n'est pas en ligne sur $URL/health"; scw -o json container container get "$ID" region="$REGION" | jq '{status, error_message}'; exit 1; }
+          [ -n "$ok" ] || { echo "::error::Le commit $SHA n'est pas en ligne sur $URL/health"; scw -o json container container get "$ID" region="$REGION" | jq '{status, error_message}'; echo "--- Journal du conteneur (15 dernières minutes) ---"; scw container container logs "$ID" time-span=15m entry-count=50 region="$REGION" || true; exit 1; }
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$URL/mcp")" = 401
           curl -fsS "$URL/.well-known/oauth-protected-resource/mcp" | jq -e --arg r "$URL/mcp" '.resource == $r' > /dev/null
           {
