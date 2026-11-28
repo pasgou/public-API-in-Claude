@@ -4,7 +4,8 @@
 #
 # Prérequis (une fois) — Settings → Secrets and variables → Actions :
 #   Secrets   : SCW_ACCESS_KEY, SCW_SECRET_KEY, SCW_DEFAULT_PROJECT_ID, SCW_DEFAULT_ORGANIZATION_ID
-#   Variables : PUBLIC_URL (facultatif : https://domaine-personnalisé ; défaut = domaine fourni par Scaleway)
+#   Variables : PUBLIC_URL (facultatif : https://domaine-personnalisé ; défaut = adresse fournie par Scaleway).
+#               Avec PUBLIC_URL, créer d'abord le CNAME du domaine vers l'adresse Scaleway : le workflow rattache le domaine.
 # Premier lancement : crée le registre privé, l'espace de conteneurs et le conteneur (min/max 1 instance,
 # 0,14 vCPU, 256 Mo), et génère SERVER_SECRET directement dans Scaleway (jamais stocké dans GitHub).
 # Lancements suivants : nouvelle image, contrôle de sécurité, mise à jour, vérification du commit déployé.
@@ -156,6 +157,31 @@ jobs:
           if [ -z "$ENDPOINT" ]; then echo "::error::Adresse publique du conteneur introuvable (public_endpoint vide)"; exit 1; fi
           URL="${PUBLIC_URL_VAR:-$ENDPOINT}"
           URL="${URL%/}"
+          # Domaine personnalisé (variable PUBLIC_URL) : vérifie le CNAME puis rattache le domaine au conteneur.
+          HOST="${URL#https://}"; HOST="${HOST%%/*}"
+          EP_HOST="${ENDPOINT#https://}"; EP_HOST="${EP_HOST%%/*}"
+          if [ "$HOST" != "$EP_HOST" ]; then
+            DOM=$(scw -o json container domain list container-id="$ID" region="$REGION" | jq -c --arg h "$HOST" '[.[] | select(.hostname==$h)][0] // empty')
+            if [ -z "$DOM" ]; then
+              CNAME=$(dig +short CNAME "$HOST" @1.1.1.1 | sed 's/\.$//')
+              if [ "$CNAME" != "$EP_HOST" ]; then
+                echo "::error::DNS : créer un enregistrement CNAME « $HOST » → « $EP_HOST » (trouvé : « ${CNAME:-aucun} »), attendre la propagation, puis relancer."
+                exit 1
+              fi
+              DOM_ID=$(scw -o json container domain create container-id="$ID" hostname="$HOST" region="$REGION" | jq -r .id)
+              echo "Domaine $HOST rattaché ($DOM_ID), génération du certificat TLS…"
+            else
+              DOM_ID=$(echo "$DOM" | jq -r .id)
+            fi
+            for i in $(seq 1 60); do
+              D=$(scw -o json container domain get "$DOM_ID" region="$REGION")
+              DS=$(echo "$D" | jq -r .status)
+              [ "$DS" = "ready" ] && { echo "Domaine $HOST prêt"; break; }
+              [ "$DS" = "error" ] && { echo "::error::Domaine en erreur : $(echo "$D" | jq -r '.error_message // ""')"; exit 1; }
+              sleep 10
+            done
+            [ "$DS" = "ready" ] || { echo "::error::Domaine $HOST toujours en état $DS après 10 minutes ; relancer plus tard."; exit 1; }
+          fi
           # La mise à jour ne modifie que les champs fournis : SERVER_SECRET (secret) est conservé.
           scw container container update "$ID" image="$IMAGE" min-scale=1 max-scale=1 memory-limit-bytes="$MEMORY" mvcpu-limit="$MVCPU" $PROBE enable-default-public-endpoint=true \
             environment-variables.PUBLIC_URL="$URL" environment-variables.GIT_SHA="$(git rev-parse --short=12 HEAD)" \

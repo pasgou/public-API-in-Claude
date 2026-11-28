@@ -87,7 +87,7 @@ Mise en place, une seule fois :
 2. GitHub → Settings → Secrets and variables → Actions → Secrets : `SCW_ACCESS_KEY`, `SCW_SECRET_KEY`, `SCW_DEFAULT_PROJECT_ID`, `SCW_DEFAULT_ORGANIZATION_ID`.
 3. Lancer le workflow. Au premier passage, il crée le registre privé, l'espace de conteneurs et le conteneur, et génère `SERVER_SECRET` directement dans Scaleway (secret jamais stocké dans GitHub). Le résumé de l'exécution donne l'URL à saisir dans Claude.
 
-Domaine personnalisé (facultatif) : créer un enregistrement DNS CNAME vers le domaine Scaleway du conteneur, l'ajouter dans la console (conteneur → Network & Domains → Add Custom domain), attendre l'état `ready`, renseigner la variable GitHub `PUBLIC_URL` (`https://mcp.exemple.fr`) et relancer le workflow. Changer d'URL publique invalide les connexions existantes : chaque utilisateur se reconnecte dans Claude.
+Domaine personnalisé (facultatif) : créer chez le registraire un enregistrement DNS CNAME du sous-domaine voulu vers l'adresse Scaleway du conteneur (affichée dans le résumé du workflow), renseigner la variable GitHub `PUBLIC_URL` (ex. `https://mcp.exemple.fr`), puis relancer le workflow : il vérifie le CNAME, rattache le domaine au conteneur, attend le certificat TLS et bascule l'URL publique. Changer d'URL publique invalide les connexions existantes : chaque utilisateur supprime et recrée le connecteur dans Claude.
 
 Chaque déploiement : image étiquetée par commit, contrôle Trivy (vulnérabilités hautes et critiques corrigeables bloquantes), mise à jour du conteneur, puis vérification que `/health` renvoie le commit attendu, que `/mcp` répond 401 et que les métadonnées OAuth sont cohérentes.
 
