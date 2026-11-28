@@ -28,6 +28,13 @@ env:
   REGISTRY_NS: api-publiques-fr
   CONTAINER_NS: mcp-serveurs
   CONTAINER_NAME: api-publiques-fr
+  # Le CLI n'accepte que les unités G/GB (base 10) : 0.256GB = 256 Mo. Sans valeur, Scaleway applique 2048 Mo / 1000 mvCPU.
+  MEMORY: 0.256GB
+  MVCPU: "140"
+
+defaults:
+  run:
+    shell: bash -eo pipefail {0}
 
 jobs:
   deploy:
@@ -123,17 +130,19 @@ jobs:
             SECRET=$(openssl rand -base64 48 | tr '+/' '-_' | tr -d '=')
             echo "::add-mask::$SECRET"
             ID=$(scw -o json container container create namespace-id="$NS_ID" name="$CONTAINER_NAME" image="$IMAGE" \
-              min-scale=1 max-scale=1 memory-limit-bytes=268435456 mvcpu-limit=140 port=8080 \
+              min-scale=1 max-scale=1 memory-limit-bytes="$MEMORY" mvcpu-limit="$MVCPU" port=8080 \
               privacy=public https-connections-only=true liveness-probe.http.path=/health \
               secret-environment-variables.SERVER_SECRET="$SECRET" region="$REGION" | jq -r .id)
             unset SECRET
+            if [ -z "$ID" ] || [ "$ID" = "null" ]; then echo "::error::Création du conteneur échouée (voir l'erreur du CLI ci-dessus)"; exit 1; fi
             echo "Conteneur créé : $ID"
           fi
+          # Mémoire et CPU réappliqués à chaque déploiement (corrige aussi un conteneur créé avec les valeurs par défaut).
           DOMAIN=$(scw -o json container container get "$ID" region="$REGION" | jq -r .domain_name)
           URL="${PUBLIC_URL_VAR:-https://$DOMAIN}"
           URL="${URL%/}"
           # La mise à jour ne modifie que les champs fournis : SERVER_SECRET (secret) est conservé.
-          scw container container update "$ID" image="$IMAGE" min-scale=1 max-scale=1 \
+          scw container container update "$ID" image="$IMAGE" min-scale=1 max-scale=1 memory-limit-bytes="$MEMORY" mvcpu-limit="$MVCPU" \
             environment-variables.PUBLIC_URL="$URL" environment-variables.GIT_SHA="$(git rev-parse --short=12 HEAD)" \
             region="$REGION" > /dev/null
           echo "id=$ID" >> "$GITHUB_OUTPUT"
