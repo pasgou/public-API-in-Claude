@@ -31,6 +31,8 @@ env:
   # Le CLI n'accepte que les unités G/GB (base 10) : 0.256GB = 256 Mo. Sans valeur, Scaleway applique 2048 Mo / 1000 mvCPU.
   MEMORY: 0.256GB
   MVCPU: "140"
+  # Sonde de santé complète exigée par l'API (seuil d'échecs entre 3 et 50, intervalle et délai obligatoires).
+  PROBE: liveness-probe.http.path=/health liveness-probe.failure-threshold=3 liveness-probe.interval=30s liveness-probe.timeout=5s
 
 defaults:
   run:
@@ -131,7 +133,7 @@ jobs:
             echo "::add-mask::$SECRET"
             ID=$(scw -o json container container create namespace-id="$NS_ID" name="$CONTAINER_NAME" image="$IMAGE" \
               min-scale=1 max-scale=1 memory-limit-bytes="$MEMORY" mvcpu-limit="$MVCPU" port=8080 \
-              privacy=public https-connections-only=true liveness-probe.http.path=/health \
+              privacy=public https-connections-only=true $PROBE \
               secret-environment-variables.SERVER_SECRET="$SECRET" region="$REGION" | jq -r .id)
             unset SECRET
             if [ -z "$ID" ] || [ "$ID" = "null" ]; then echo "::error::Création du conteneur échouée (voir l'erreur du CLI ci-dessus)"; exit 1; fi
@@ -142,7 +144,7 @@ jobs:
           URL="${PUBLIC_URL_VAR:-https://$DOMAIN}"
           URL="${URL%/}"
           # La mise à jour ne modifie que les champs fournis : SERVER_SECRET (secret) est conservé.
-          scw container container update "$ID" image="$IMAGE" min-scale=1 max-scale=1 memory-limit-bytes="$MEMORY" mvcpu-limit="$MVCPU" \
+          scw container container update "$ID" image="$IMAGE" min-scale=1 max-scale=1 memory-limit-bytes="$MEMORY" mvcpu-limit="$MVCPU" $PROBE \
             environment-variables.PUBLIC_URL="$URL" environment-variables.GIT_SHA="$(git rev-parse --short=12 HEAD)" \
             region="$REGION" > /dev/null
           echo "id=$ID" >> "$GITHUB_OUTPUT"
