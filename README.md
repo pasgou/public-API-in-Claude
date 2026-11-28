@@ -127,6 +127,10 @@ Journal des versions : [docs/CHANGELOG.md](docs/CHANGELOG.md). Publication : wor
 
 Projet développé par Khétys (intégration Odoo, conseil et formation). Les exemples et jeux de test du dépôt ne contiennent aucune donnée permettant d'identifier une personne ou une entreprise ayant servi aux essais : recherches par critères (code NAF, département), références juridiques publiques uniquement.
 
+## Licence
+
+Code sous licence MIT (fichier `LICENSE`), © 2026 Khétys. La police Lato embarquée dans `public/fonts/` relève de la SIL Open Font License 1.1 (`public/fonts/OFL-Lato.txt`).
+
 ## Avertissements
 
 - Outil indépendant, non édité ni validé par la DINUM, l'INSEE, la DILA, la Cour de cassation ou la DGFiP.
