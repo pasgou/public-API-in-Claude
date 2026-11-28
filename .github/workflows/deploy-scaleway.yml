@@ -143,7 +143,7 @@ jobs:
             echo "::add-mask::$SECRET"
             ID=$(scw -o json container container create namespace-id="$NS_ID" name="$CONTAINER_NAME" image="$IMAGE" \
               min-scale=1 max-scale=1 memory-limit-bytes="$MEMORY" mvcpu-limit="$MVCPU" port=8080 \
-              privacy=public https-connections-only=true $PROBE \
+              privacy=public https-connections-only=true enable-default-public-endpoint=true $PROBE \
               secret-environment-variables.SERVER_SECRET="$SECRET" region="$REGION" | jq -r .id)
             unset SECRET
             if [ -z "$ID" ] || [ "$ID" = "null" ]; then echo "::error::Création du conteneur échouée (voir l'erreur du CLI ci-dessus)"; exit 1; fi
@@ -151,16 +151,18 @@ jobs:
           fi
           wait_ct "$ID"
           # Mémoire et CPU réappliqués à chaque déploiement (corrige aussi un conteneur créé avec les valeurs par défaut).
-          DOMAIN=$(scw -o json container container get "$ID" region="$REGION" | jq -r .domain_name)
-          URL="${PUBLIC_URL_VAR:-https://$DOMAIN}"
+          # API Containers v1 : l'adresse publique par défaut est dans public_endpoint (URL complète).
+          ENDPOINT=$(scw -o json container container get "$ID" region="$REGION" | jq -r '.public_endpoint // empty')
+          if [ -z "$ENDPOINT" ]; then echo "::error::Adresse publique du conteneur introuvable (public_endpoint vide)"; exit 1; fi
+          URL="${PUBLIC_URL_VAR:-$ENDPOINT}"
           URL="${URL%/}"
           # La mise à jour ne modifie que les champs fournis : SERVER_SECRET (secret) est conservé.
-          scw container container update "$ID" image="$IMAGE" min-scale=1 max-scale=1 memory-limit-bytes="$MEMORY" mvcpu-limit="$MVCPU" $PROBE \
+          scw container container update "$ID" image="$IMAGE" min-scale=1 max-scale=1 memory-limit-bytes="$MEMORY" mvcpu-limit="$MVCPU" $PROBE enable-default-public-endpoint=true \
             environment-variables.PUBLIC_URL="$URL" environment-variables.GIT_SHA="$(git rev-parse --short=12 HEAD)" \
             region="$REGION" > /dev/null
           echo "id=$ID" >> "$GITHUB_OUTPUT"
           echo "url=$URL" >> "$GITHUB_OUTPUT"
-          echo "domain=$DOMAIN" >> "$GITHUB_OUTPUT"
+          echo "endpoint=$ENDPOINT" >> "$GITHUB_OUTPUT"
 
       - name: Vérifier le déploiement
         if: steps.cfg.outputs.ok == 'true'
@@ -185,5 +187,5 @@ jobs:
             echo ""
             echo "- Commit : \`$SHA\`"
             echo "- URL à saisir dans Claude (connecteur personnalisé) : \`$URL/mcp\`"
-            echo "- Domaine Scaleway : \`${{ steps.ct.outputs.domain }}\`"
+            echo "- Adresse Scaleway par défaut : \`${{ steps.ct.outputs.endpoint }}\`"
           } >> "$GITHUB_STEP_SUMMARY"
