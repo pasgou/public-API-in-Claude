@@ -13,7 +13,7 @@
 ## À faire
 
 1. **Recette résiduelle** : fonds CIRC, ACCO, CNIL, *_DATE et quatre outils non testés (voir `SOURCES.md`).
-2. **Premier déploiement Scaleway** (workflow prêt, secrets à créer), puis recette dans claude.ai : parcours CIMD réel, URL de rappel `https://claude.ai/api/mcp/auth_callback`, paramètre `resource`.
+2. **Recette du connecteur distant dans claude.ai** (déployé le 28/11/2026 sur Scaleway, adresse par défaut ; domaine personnalisé à décider) : parcours CIMD réel, URL de rappel `https://claude.ai/api/mcp/auth_callback`, paramètre `resource`.
 3. **Spécification MCP** (modelcontextprotocol.io) à relire à la source : le serveur d'autorisation a été construit d'après la documentation des connecteurs Claude.
 4. **Sirene V4** quand elle deviendra la version officielle (mi-2027 annoncé).
 5. **API supplémentaires** à évaluer : API tabulaire de data.economie.gouv.fr (autres jeux DGFiP), BODACC, RNE (INPI), Base Adresse Nationale, API Entreprise (habilitation requise, réservée aux administrations).
