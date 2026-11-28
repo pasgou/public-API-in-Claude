@@ -5,25 +5,50 @@ import type { Check } from "./check.js";
 const esc = (s: unknown) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
+/** Charte Khétys (skill charte-documentaire) : brun #AF6422, orange #F28B30, crème #F7EFE8, encre #111827, Lato. */
 const CSS = `
-:root{--bg:#f6f7f9;--card:#fff;--text:#1b1f24;--muted:#5b6470;--line:#dde1e6;--accent:#1f4fa3;--accent-text:#fff;--ok:#1d7a3c;--ko:#b42318;--soft:#eef3fb}
-@media (prefers-color-scheme:dark){:root{--bg:#111418;--card:#1a1e24;--text:#e7eaee;--muted:#9aa4b0;--line:#2c323a;--accent:#7aa5ff;--accent-text:#0d1117;--ok:#5cc58a;--ko:#ff8a80;--soft:#1d2633}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-main{max-width:760px;margin:0 auto;padding:32px 16px 48px}h1{font-size:1.6rem;margin:0 0 4px}h2{font-size:1.1rem;margin:28px 0 8px}
-.sub{color:var(--muted);margin:0 0 24px}.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px;margin:16px 0}
-label{display:block;font-weight:600;margin:14px 0 4px}input[type=text],input[type=password]{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);font:inherit}
-.hint{color:var(--muted);font-size:.9rem;margin:4px 0 0}.row{display:flex;gap:8px;align-items:center;margin-top:12px}.row label{margin:0;font-weight:400}
-.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}button{font:inherit;padding:10px 18px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text);cursor:pointer}
-button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-text);font-weight:600}button.link{border:none;background:none;color:var(--muted);text-decoration:underline}
-table{width:100%;border-collapse:collapse;font-size:.95rem}td,th{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}td:not(:last-child){white-space:nowrap}td:last-child{overflow-wrap:anywhere}
-.ok{color:var(--ok);font-weight:600}.ko{color:var(--ko);font-weight:600}.err{border-color:var(--ko);color:var(--ko)}
-code,.url{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.9rem;background:var(--soft);padding:2px 6px;border-radius:6px;word-break:break-all}
-.url{display:block;padding:10px 12px;margin:8px 0}a{color:var(--accent)}ol{padding-left:20px}footer{color:var(--muted);font-size:.85rem;margin-top:32px}
+@font-face{font-family:Lato;font-weight:400;font-display:swap;src:url(/static/fonts/lato-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:Lato;font-weight:700;font-display:swap;src:url(/static/fonts/lato-latin-700-normal.woff2) format("woff2")}
+:root{--ancre:#AF6422;--accent:#F28B30;--teinte:#F7EFE8;--encre:#111827;--gris:#6B6F74;--ligne:#E7DCD2;--ok:#1F7A3D;--ko:#C0392B}
+*{box-sizing:border-box}html,body{margin:0;background:#fff}
+body{color:var(--encre);font:16px/1.5 Lato,Calibri,"Segoe UI",sans-serif;position:relative;overflow-x:hidden;min-height:100vh}
+.vague-haut,.vague-bas{position:absolute;left:-10%;width:120%;height:220px;background:var(--teinte);z-index:0}
+.vague-haut{top:-120px;border-radius:0 0 55% 45%/0 0 120px 80px}
+.vague-bas{bottom:-150px;border-radius:45% 55% 0 0/80px 120px 0 0}
+.page{position:relative;z-index:1;max-width:760px;margin:0 auto;padding:24px 16px 120px}
+header{display:flex;align-items:flex-end;gap:16px;padding-bottom:14px}
+header img{height:64px;width:auto}
+.baseline{color:var(--accent);font-weight:700;font-size:.8rem;max-width:200px;line-height:1.3}
+.filet{position:relative;height:4px;margin:0 0 28px}
+.filet::before{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:var(--ancre)}
+.filet::after{content:"";position:absolute;left:0;bottom:0;width:72px;height:3px;background:var(--accent)}
+h1{font-size:1.6rem;color:var(--ancre);margin:0 0 4px}h2{font-size:1.1rem;color:var(--ancre);margin:28px 0 8px}
+.sub{color:var(--gris);margin:0 0 24px}
+.card{background:#fff;border:1px solid var(--ligne);border-radius:4px;padding:20px;margin:16px 0}
+label{display:block;font-weight:700;margin:14px 0 4px}
+input[type=text],input[type=password]{width:100%;padding:10px 12px;border:1px solid var(--ligne);border-radius:4px;background:#fff;color:var(--encre);font:inherit}
+input:focus{outline:2px solid var(--accent);outline-offset:1px}
+.hint{color:var(--gris);font-size:.9rem;margin:4px 0 0}.row{display:flex;gap:8px;align-items:center;margin-top:12px}.row label{margin:0;font-weight:400}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}
+button{font:inherit;padding:10px 18px;border-radius:4px;border:1px solid var(--ancre);background:#fff;color:var(--ancre);cursor:pointer}
+button.primary{background:var(--ancre);color:#fff;font-weight:700}button.link{border:none;background:none;color:var(--gris);text-decoration:underline}
+table{width:100%;border-collapse:collapse;font-size:.95rem}th{background:var(--ancre);color:#fff;text-align:left;padding:8px 6px}
+td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--ligne);vertical-align:top}tr:nth-child(odd) td{background:#FBF8F5}
+td:not(:last-child){white-space:nowrap}td:last-child{overflow-wrap:anywhere}
+.ok{color:var(--ok);font-weight:700}.ko{color:var(--ko);font-weight:700}.err{border-color:var(--ko);color:var(--ko)}
+code,.url{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.9rem;background:var(--teinte);padding:2px 6px;border-radius:4px;word-break:break-all}
+.url{display:block;padding:10px 12px;margin:8px 0}a{color:var(--ancre)}ol{padding-left:20px}
+footer{color:var(--gris);font-size:.8rem;margin-top:40px;text-align:center}footer b{color:var(--ancre)}
 `;
 
 const layout = (title: string, body: string) => `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex"><title>${esc(title)}</title><style>${CSS}</style></head><body><main>${body}
-<footer>Outil indépendant, non édité par les administrations concernées. Les identifiants saisis sont chiffrés dans vos jetons de connexion ; le serveur ne les conserve pas.</footer></main></body></html>`;
+<meta name="robots" content="noindex"><link rel="icon" href="/static/logo-khetys.png"><title>${esc(title)}</title><style>${CSS}</style></head><body>
+<div class="vague-haut"></div><div class="vague-bas"></div><div class="page">
+<header><a href="/"><img src="/static/logo-khetys.png" alt="Khétys"></a><div class="baseline">Éveil et Formation à la Gestion d'Entreprise</div></header><div class="filet"></div>
+<main>${body}</main>
+<footer><p>Service proposé par <b>Khétys</b> · <a href="https://www.khetys.com" rel="noopener">khetys.com</a> · <a href="https://github.com/pasgou/public-API-in-Claude" rel="noopener">code source</a></p>
+<p>Outil indépendant, non édité par les administrations concernées. Les identifiants saisis sont chiffrés dans vos jetons de connexion ; le serveur ne les conserve pas.</p></footer>
+</div></body></html>`;
 
 const MODULES = `<table><tr><th>Module</th><th>Accès</th></tr>
 <tr><td>Annuaire des entreprises, BOFiP-Impôts, data.gouv.fr</td><td>sans identifiant</td></tr>

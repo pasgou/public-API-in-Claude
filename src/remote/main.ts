@@ -6,6 +6,7 @@
  * RATE_LIMIT_OAUTH (requêtes/min par IP sur les pages OAuth, défaut 30), RATE_LIMIT_MCP (requêtes/min par jeton, défaut 120).
  * Aucune donnée sensible n'est journalisée (ni en-tête Authorization, ni identifiant).
  */
+import { fileURLToPath } from "node:url";
 import express from "express";
 import { hostHeaderValidation, mcpAuthMetadataRouter, originValidation, requireBearerAuth } from "@modelcontextprotocol/express";
 import { toNodeHandler } from "@modelcontextprotocol/node";
@@ -75,6 +76,8 @@ app.get("/health", (_req, res) => void res.json({ ok: true, version: VERSION, co
 // Protection DNS rebinding : seul le nom public (et localhost pour les tests) est accepté.
 app.use(hostHeaderValidation([issuer.hostname, "localhost", "127.0.0.1"]));
 app.use(express.json({ limit: "4mb" }));
+// Logo et polices de la charte, servis localement (aucun appel à un service tiers depuis les pages).
+app.use("/static", express.static(fileURLToPath(new URL("../../public", import.meta.url)), { maxAge: "7d", index: false }));
 app.use(express.urlencoded({ extended: false, limit: "32kb" }));
 app.use(
   mcpAuthMetadataRouter({
