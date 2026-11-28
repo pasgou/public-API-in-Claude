@@ -31,6 +31,10 @@ Points d'accès PISTE (annexe 12.2 du guide) : production `https://api.piste.gou
 | 4 | Sirene | Page « Comment interroger » de l'API V4 | La V4 est en bêta depuis le 13/10/2026, officielle mi-2027 ; la 3.11 reste maintenue jusqu'à mi-2028 | 3.11 retenue |
 | 5 | PISTE | Le guide utilisateur PISTE ne précise pas l'ordre CGU / souscription | Tant que les CGU d'une API ne sont pas acceptées, sa case reste grisée dans l'application et la souscription n'est pas enregistrée, sans message d'erreur ; l'appel renvoie alors 403 | Accepter les CGU (page de consentement) puis cocher les API dans « Modifier l'application » ; contrôler « API Souscrites » (constat utilisateur, 26/11/2026) |
 | 6 | BOFiP | — | La recherche `search()` d'Opendatasoft ne trie pas par pertinence : la publication attendue peut être hors des premiers résultats | Reclassement local des 100 premiers résultats (mots du titre, Contenu avant Actualité) |
+| 7 | Scaleway CLI | Les tableaux d'arguments de `container create/update` ne précisent pas le format de `memory-limit-bytes` | Le CLI n'accepte que les unités `G`/`GB` (base 10) ; une valeur en octets est rejetée | `0.256GB` (256 Mo). Sans valeur, Scaleway applique 2048 Mo / 1000 mvCPU |
+| 8 | Scaleway API | Sonde de santé : seul `liveness-probe.http.path` semble suffire | L'API exige aussi `failure-threshold` (3 à 50), `interval` et `timeout` | Sonde complète passée à la création et à chaque mise à jour |
+| 9 | Scaleway API | — | Une mise à jour juste après la création échoue (état transitoire `creating`) | Attente de sortie des états transitoires avant mise à jour |
+| 10 | Scaleway API v1 | Le champ `domain_name` des anciennes versions | L'adresse publique est dans `public_endpoint` (URL complète) ; `default_public_endpoint_enabled` peut être à `false` | Lecture de `public_endpoint`, `enable-default-public-endpoint=true` |
 
 ## Recettes avec identifiants (26/11/2026)
 
