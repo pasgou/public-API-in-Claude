@@ -127,6 +127,16 @@ jobs:
           NS_ID: ${{ steps.ns.outputs.id }}
           PUBLIC_URL_VAR: ${{ vars.PUBLIC_URL }}
         run: |
+          # Attend que le conteneur sorte des états transitoires (creating, pending, updating, deleting).
+          wait_ct() {
+            for i in $(seq 1 90); do
+              S=$(scw -o json container container get "$1" region="$REGION" | jq -r .status)
+              case "$S" in creating|pending|updating|deleting) sleep 5 ;; *) echo "État du conteneur : $S"; return 0 ;; esac
+            done
+            echo "::error::Conteneur bloqué dans l'état $S"; return 1
+          }
+          echo "Conteneurs existants dans l'espace :"
+          scw -o json container container list namespace-id="$NS_ID" region="$REGION" | jq -r '.[] | "- \(.name) \(.id) \(.status)"'
           ID=$(scw -o json container container list namespace-id="$NS_ID" name="$CONTAINER_NAME" region="$REGION" | jq -r --arg n "$CONTAINER_NAME" '[.[] | select(.name==$n)][0].id // empty')
           if [ -z "$ID" ]; then
             SECRET=$(openssl rand -base64 48 | tr '+/' '-_' | tr -d '=')
@@ -139,6 +149,7 @@ jobs:
             if [ -z "$ID" ] || [ "$ID" = "null" ]; then echo "::error::Création du conteneur échouée (voir l'erreur du CLI ci-dessus)"; exit 1; fi
             echo "Conteneur créé : $ID"
           fi
+          wait_ct "$ID"
           # Mémoire et CPU réappliqués à chaque déploiement (corrige aussi un conteneur créé avec les valeurs par défaut).
           DOMAIN=$(scw -o json container container get "$ID" region="$REGION" | jq -r .domain_name)
           URL="${PUBLIC_URL_VAR:-https://$DOMAIN}"
@@ -163,7 +174,7 @@ jobs:
             C=$(curl -fsS -m 10 "$URL/health" 2>/dev/null | jq -r .commit 2>/dev/null || true)
             [ "$C" = "$SHA" ] && { ok=1; break; }
             # Sans nouvelle instance au bout de 3 minutes : forcer le déploiement une fois.
-            [ "$i" = 18 ] && scw container container redeploy "$ID" region="$REGION" > /dev/null
+            [ "$i" = 18 ] && { scw container container redeploy "$ID" region="$REGION" > /dev/null || true; }
             sleep 10
           done
           [ -n "$ok" ] || { echo "::error::Le commit $SHA n'est pas en ligne sur $URL/health"; scw -o json container container get "$ID" region="$REGION" | jq '{status, error_message}'; exit 1; }
