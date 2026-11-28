@@ -52,6 +52,15 @@ L'ordre des étapes compte : tant que les CGU d'une API ne sont pas acceptées, 
 
 Les identifiants OAuth existants restent valables après une souscription ajoutée : inutile de les régénérer.
 
+## Connecteur distant dans une organisation Claude (Team, Enterprise)
+
+- **Ajout :** un propriétaire de l'organisation ajoute le connecteur une fois (`https://mcp-api-publique.khetys.com/mcp`), pour toute l'organisation.
+- **Connexion personnelle :** chaque membre clique ensuite sur « Connecter » et saisit ses propres clés INSEE et PISTE, toutes facultatives, sur la page de connexion Khétys. Les clés d'un membre ne sont jamais partagées avec les autres.
+- **Restrictions par outil (administrateur) :** l'onglet « Restrictions d'autorisation des outils » demande à l'administrateur de se connecter lui-même, pour que Claude puisse lire la liste des outils. Cette connexion est personnelle, comme celle des membres. Les 21 outils sont toujours listés, avec ou sans clés : l'administrateur peut donc régler les autorisations de chaque outil même sans clé INSEE ou PISTE.
+- **Stockage des clés :** aucun sur le serveur. Elles sont chiffrées (AES-256-GCM) dans les jetons de connexion que Claude conserve pour le compte du membre ; seul le serveur Khétys peut les déchiffrer, au moment de chaque appel. La connexion se renouvelle automatiquement jusqu'à 90 jours sans utilisation.
+- **Changer ou retirer ses clés :** Paramètres → Connecteurs → le connecteur → Déconnecter, puis Connecter de nouveau. Révoquer la clé sur le portail INSEE ou PISTE coupe aussi l'accès.
+- **Outil sans clé :** un outil Sirene, Légifrance ou Judilibre appelé sans clé renvoie un message qui indique comment se reconnecter pour la saisir.
+
 ## Vérifier l'installation
 
 « Actif » dans `apis_publiques_statut` signifie seulement que les identifiants sont chargés, pas qu'ils donnent accès à l'API. Seule une vraie requête le confirme : demander à Claude de lancer les tests ci-dessous.

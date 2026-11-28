@@ -98,7 +98,7 @@ app.get("/authorize", oauthLimit, (req, res) => void authorizeGet(req, res, sett
 app.post("/authorize", oauthLimit, sameOrigin, (req, res) => void authorizePost(req, res, settings));
 app.post("/token", oauthLimit, (req, res) => token(req, res, settings));
 
-const handler = createMcpHandler(({ authInfo }) => createServer((authInfo?.extra?.creds as Credentials | undefined) ?? {}));
+const handler = createMcpHandler(({ authInfo }) => createServer((authInfo?.extra?.creds as Credentials | undefined) ?? {}, { allModules: true }));
 const nodeHandler = toNodeHandler(handler);
 const requireAuth = requireBearerAuth({ verifier, expectedResource: mcpUrl, resourceMetadataUrl: getOAuthProtectedResourceMetadataUrl(mcpUrl) });
 app.all("/mcp", rateLimit(Number(env("RATE_LIMIT_MCP") ?? 120), byToken), requireAuth, (req, res) => void nodeHandler(req, res, req.body));

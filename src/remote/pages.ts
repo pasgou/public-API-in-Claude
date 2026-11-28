@@ -83,6 +83,10 @@ export function authorizePage(o: { form: string; client: string; values?: Creden
     "Connexion – API publiques françaises",
     `<h1>Connexion</h1><p class="sub">Demande d'accès de <b>${esc(o.client)}</b> au serveur « API publiques françaises ».</p>
 ${o.error ? `<div class="card err">${esc(o.error)}</div>` : ""}${checks}
+<div class="card"><h2 style="margin-top:0">Où sont conservées vos clés ?</h2>
+<p style="margin:0 0 8px">Nulle part sur ce serveur. Les clés saisies ci-dessous sont chiffrées (AES-256-GCM) dans les jetons de connexion que ce serveur remet à Claude. Claude conserve ces jetons pour votre seul compte ; seul ce serveur peut les déchiffrer, au moment de chaque appel aux API publiques.</p>
+<p style="margin:0 0 8px">Durée : la connexion se renouvelle automatiquement jusqu'à 90 jours sans utilisation. Pour retirer l'accès : déconnecter le connecteur dans Claude (Paramètres → Connecteurs), ou révoquer la clé sur le portail de l'INSEE ou de PISTE. Pour changer de clés : déconnecter, puis reconnecter.</p>
+<p class="hint" style="margin:0">Organisation (Team, Enterprise) : chaque membre a sa propre connexion et ses propres clés. La connexion d'un administrateur depuis les paramètres de l'organisation est aussi personnelle ; elle sert à afficher la liste des outils pour régler les autorisations, et ne donne pas ses clés aux autres membres.</p></div>
 <form method="post" action="/authorize" autocomplete="off"><input type="hidden" name="form" value="${esc(o.form)}">
 <div class="card"><h2 style="margin-top:0">Sirene (INSEE) — facultatif</h2>
 <label for="insee">Clé API</label><input id="insee" name="insee_api_key" type="password" value="${esc(v.inseeApiKey)}" spellcheck="false">

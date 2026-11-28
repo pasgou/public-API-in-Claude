@@ -63,7 +63,10 @@ ok("échange du code (PKCE vérifié, rejeu refusé)");
 const client = new Client({ name: "e2e", version: "1" });
 await client.connect(new StreamableHTTPClientTransport(new URL(prm.resource), { requestInit: { headers: { Authorization: `Bearer ${t1.access_token}` } } }));
 const names = (await client.listTools()).tools.map((t) => t.name);
-assert.ok(names.includes("bofip_rechercher") && !names.includes("sirene_rechercher"), names.join(","));
+assert.equal(names.length, 21, names.join(","));
+// Sans clé INSEE, l'outil est listé mais renvoie une erreur expliquant comment la saisir.
+const sir = await client.callTool({ name: "sirene_unite_legale", arguments: { siren: "000000000" } });
+assert.ok(sir.isError && JSON.stringify(sir.content).includes("Déconnecter"), JSON.stringify(sir.content));
 const r = await client.callTool({ name: "bofip_rechercher", arguments: { texte: "crédit d'impôt recherche", limite: 1 } });
 assert.ok(!r.isError, JSON.stringify(r.content));
 await client.close();
