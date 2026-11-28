@@ -1,6 +1,6 @@
 # Guide de construction d'un serveur MCP pour API publiques
 
-Mis à jour le 27/11/2026 – état du dépôt : version 0.2.1
+Mis à jour le 28/11/2026 – état du dépôt : version 0.2.1
 
 Projet développé par Khétys. Dépôt : https://github.com/pasgou/public-API-in-Claude
 
@@ -515,8 +515,14 @@ La première étape vérifie la présence des quatre secrets (échec explicite e
 | 4 | Contrôle de sécurité | Trivy sur l'image : vulnérabilités `HIGH` et `CRITICAL` **corrigeables** bloquantes (`--ignore-unfixed --exit-code 1`) |
 | 5 | Poussée | `docker push` |
 | 6 | Espace de conteneurs | créé s'il n'existe pas ; attente de l'état `ready` (5 min maximum) |
-| 7 | Conteneur | à la création : `min-scale=1 max-scale=1` (une instance permanente, cf. 5.4), 256 Mo, 0,14 vCPU, port 8080, `https-connections-only`, sonde `/health`, et **`SERVER_SECRET` généré dans le workflow, masqué, transmis comme variable secrète Scaleway**, jamais stocké dans GitHub ; à chaque passage : mise à jour de l'image, de `PUBLIC_URL` et de `GIT_SHA` seulement (le secret existant est conservé) |
-| 8 | Vérification | `/health` doit renvoyer le commit attendu (10 min maximum, redéploiement forcé une fois à 3 min) ; `POST /mcp` sans jeton doit répondre 401 ; `/.well-known/oauth-protected-resource/mcp` doit annoncer `resource = <URL>/mcp` ; résumé de l'exécution avec l'URL à saisir dans Claude |
+| 7 | Conteneur | inventaire des conteneurs de l'espace ; à la création : `min-scale=1 max-scale=1` (une instance permanente, cf. 5.4), `memory-limit-bytes=0.256GB`, `mvcpu-limit=140`, port 8080, `https-connections-only`, `enable-default-public-endpoint=true`, sonde complète (`liveness-probe.http.path=/health`, `failure-threshold=3`, `interval=30s`, `timeout=5s`), et **`SERVER_SECRET` généré dans le workflow, masqué, transmis comme variable secrète Scaleway**, jamais stocké dans GitHub ; arrêt si la création échoue ; **attente de sortie des états transitoires** (`creating`, `pending`, `updating`, `deleting`) ; lecture de l'adresse dans `public_endpoint` ; puis, à chaque passage, mise à jour de l'image, de la mémoire, du CPU, de la sonde, de `PUBLIC_URL` et de `GIT_SHA` (le secret existant est conservé) |
+| 8 | Vérification | `/health` doit renvoyer le commit attendu (10 min maximum, redéploiement forcé une fois à 3 min) ; `POST /mcp` sans jeton doit répondre 401 ; `/.well-known/oauth-protected-resource/mcp` doit annoncer `resource = <URL>/mcp` ; en cas d'échec, état, message d'erreur et journal du conteneur (15 dernières minutes) affichés ; résumé de l'exécution avec l'URL à saisir dans Claude |
+
+Toutes les étapes s'exécutent avec `bash -eo pipefail` : une commande `scw` en échec dans un tube arrête l'étape.
+
+**Premier démarrage en erreur, attendu** : `PUBLIC_URL` n'est connue qu'une fois le conteneur créé (adresse attribuée par Scaleway). Le premier démarrage s'arrête donc sur « PUBLIC_URL et SERVER_SECRET sont requis » ; la mise à jour qui suit renseigne `PUBLIC_URL` et relance le conteneur.
+
+**Résultat** : premier déploiement réussi le 28/11/2026, après quatre corrections consignées dans `docs/SOURCES.md` (écarts 7 à 10, repris en section 8, pièges 17 à 20). L'adresse publique attribuée par Scaleway figure dans le résumé de l'exécution ; l'URL à saisir dans Claude est `https://<adresse-attribuée>/mcp` (ou `https://mcp.exemple.fr/mcp` avec un domaine personnalisé).
 
 Choix à retenir pour un autre serveur :
 
@@ -617,6 +623,10 @@ Pour `/authorize`, construire l'URL comme dans `scripts/remote-e2e.ts` (client D
 | 14 | Alertes de vulnérabilité de l'image | npm embarqué dans l'image de base Node déclenche des alertes sans servir à l'exécution | npm et npx supprimés de l'image finale ; Trivy bloquant sur les vulnérabilités corrigeables | `Dockerfile` ; `.github/workflows/deploy-scaleway.yml` |
 | 15 | Déploiement « réussi » sur l'ancienne image | Un conteneur peut répondre sur `/health` sans avoir pris la nouvelle image | `GIT_SHA` exposé par `/health`, comparé au commit ; redéploiement forcé une fois | `.github/workflows/deploy-scaleway.yml` |
 | 16 | CLI Scaleway : HTTPS seul | L'argument s'écrit `https-connections-only` à la création du conteneur mais `https-connection-only` à la mise à jour | Le workflow ne le passe qu'à la création ; vérifier l'orthographe à chaque nouvel usage | relevé lors de l'écriture du workflow (documentation de la CLI) ; non consigné dans `docs/SOURCES.md` |
+| 17 | CLI Scaleway : mémoire | Le format de `memory-limit-bytes` n'est pas précisé ; une valeur en octets est rejetée, seules les unités `G` / `GB` (base 10) sont acceptées ; sans valeur, Scaleway applique 2 048 Mo et 1 000 mvCPU | `0.256GB` (256 Mo), réappliqué à chaque déploiement | `docs/SOURCES.md` écart 7 ; `.github/workflows/deploy-scaleway.yml` |
+| 18 | API Scaleway : sonde de santé | Le chemin seul ne suffit pas : `failure-threshold` (3 à 50), `interval` et `timeout` sont exigés | Sonde complète à la création et à chaque mise à jour | écart 8 ; idem |
+| 19 | API Scaleway : état `creating` | Une mise à jour juste après la création échoue | Attente de sortie des états transitoires avant mise à jour | écart 9 ; idem |
+| 20 | API Containers v1 : adresse publique | L'adresse n'est plus dans `domain_name` mais dans `public_endpoint` (URL complète) ; le point d'accès public par défaut peut être désactivé | Lecture de `public_endpoint`, `enable-default-public-endpoint=true` | écart 10 ; idem |
 
 ---
 
