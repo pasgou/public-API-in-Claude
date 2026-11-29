@@ -95,15 +95,15 @@ ${o.error ? `<div class="card err">${esc(o.error)}</div>` : ""}${etat}${checks}
 <p style="margin:0 0 8px">Nulle part sur ce serveur. Les clés saisies ci-dessous sont chiffrées (AES-256-GCM) dans les jetons de connexion que ce serveur remet à Claude. Claude conserve ces jetons pour votre seul compte ; seul ce serveur peut les déchiffrer, au moment de chaque appel aux API publiques.</p>
 <p style="margin:0 0 8px">Durée : la connexion se renouvelle automatiquement jusqu'à 90 jours sans utilisation. Pour retirer l'accès : déconnecter le connecteur dans Claude (Paramètres → Connecteurs), ou révoquer la clé sur le portail de l'INSEE ou de PISTE. Pour changer de clés : déconnecter, puis reconnecter.</p>
 <p class="hint" style="margin:0">Organisation (Team, Enterprise) : chaque membre a sa propre connexion et ses propres clés. La connexion d'un administrateur depuis les paramètres de l'organisation est aussi personnelle ; elle sert à afficher la liste des outils pour régler les autorisations, et ne donne pas ses clés aux autres membres.</p></div>
-<form method="post" action="/authorize" autocomplete="off"><input type="hidden" name="form" value="${esc(o.form)}">
+<form method="post" action="/authorize"><input type="hidden" name="form" value="${esc(o.form)}">
 <div class="card"><h2 style="margin-top:0">Sirene (INSEE) — facultatif</h2>
-<label for="insee">Clé API</label><input id="insee" name="insee_api_key" type="password" value="${esc(v.inseeApiKey)}" spellcheck="false">
+<label for="insee">Clé API</label><input id="insee" name="insee_api_key" type="password" autocomplete="off" value="${esc(v.inseeApiKey)}" spellcheck="false">
 <p class="hint">portail-api.insee.fr → Applications → votre application → Souscriptions → API Sirene.</p></div>
 <div class="card"><h2 style="margin-top:0">Légifrance et Judilibre (PISTE) — facultatif</h2>
-<label for="pid">Client ID</label><input id="pid" name="piste_client_id" type="text" value="${esc(v.pisteClientId)}" spellcheck="false">
-<label for="psec">Client Secret</label><input id="psec" name="piste_client_secret" type="password" value="${esc(v.pisteClientSecret)}" spellcheck="false">
+<label for="pid">Client ID</label><input id="pid" name="piste_client_id" type="text" autocomplete="username" value="${esc(v.pisteClientId)}" spellcheck="false">
+<label for="psec">Client Secret</label><input id="psec" name="piste_client_secret" type="password" autocomplete="current-password" value="${esc(v.pisteClientSecret)}" spellcheck="false">
 <div class="row"><input id="psb" name="piste_sandbox" type="checkbox"${v.pisteSandbox ? " checked" : ""}><label for="psb">Identifiants de bac à sable (SANDBOX)</label></div>
-<p class="hint">piste.gouv.fr → application PRODUCTION → Identifiants OAuth. Les CGU de Légifrance et JUDILIBRE doivent être acceptées avant la souscription.</p></div>
+<p class="hint">piste.gouv.fr → application PRODUCTION → Identifiants OAuth. Les CGU de Légifrance et JUDILIBRE doivent être acceptées avant la souscription. Le gestionnaire de mots de passe de votre navigateur (Trousseau iCloud, Chrome…) peut enregistrer ce couple et le remplir ensuite sur tous vos appareils synchronisés.</p></div>
 <div class="card"><p style="margin:0"><b>Toujours disponibles, sans identifiant :</b> Annuaire des entreprises, BOFiP-Impôts, data.gouv.fr.</p></div>
 <div class="card"><div class="row" style="margin-top:0"><input id="rem" name="remember" type="checkbox"${o.remember ? " checked" : ""}><label for="rem">Mémoriser mes clés sur ce navigateur</label></div>
 <p class="hint">Après chaque autorisation, vos clés restent chiffrées dans un cookie de ce navigateur jusqu'à sa fermeture, pour préremplir ce formulaire si vous ajoutez ou changez une clé. Case cochée : conservation 90 jours. À éviter sur un poste partagé ; pour tout effacer, vider les champs et autoriser.</p></div>

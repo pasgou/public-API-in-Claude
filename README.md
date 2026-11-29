@@ -27,17 +27,23 @@ Prérequis : Node.js ≥ 20.3 disponible pour Claude Desktop (runtime intégré 
 
 Une fois le serveur déployé (voir « Déploiement du serveur distant »), sa page d'accueil indique l'URL à saisir dans Claude : **Paramètres → Connecteurs → Ajouter un connecteur personnalisé**. À la connexion, Claude ouvre la page de connexion du serveur : chaque utilisateur y saisit ses propres identifiants INSEE / PISTE (facultatifs), les teste, puis autorise. Offres Team / Enterprise : l'ajout est réservé à un propriétaire de l'organisation.
 
-### Claude Code
+### Claude Code (local, clés dans le trousseau)
 
 ```bash
 git clone https://github.com/pasgou/public-API-in-Claude api-publiques-fr && cd api-publiques-fr && npm ci && npm run build
 ```
 
 ```bash
-claude mcp add api-publiques-fr -s user -e INSEE_API_KEY=... -e PISTE_CLIENT_ID=... -e PISTE_CLIENT_SECRET=... -- node "$PWD/dist/index.js"
+npm run config
 ```
 
-Omettre les `-e` des modules non souhaités.
+L'assistant enregistre les clés dans le trousseau du système (Keychain macOS, gestionnaire d'identifiants Windows, Secret Service Linux), service `api-publiques-fr`, comme les connecteurs MCP Odoo et Google Workspace. Saisie masquée ; Entrée conserve la valeur actuelle, « - » la supprime. Autres commandes : `npm run config -- afficher` (valeurs masquées et leur source), `npm run config -- tester`, `npm run config -- supprimer`.
+
+```bash
+claude mcp add api-publiques-fr -s user -- node "$PWD/dist/index.js"
+```
+
+Aucune clé n'est alors écrite dans la configuration de Claude Code. Les variables d'environnement (`-e INSEE_API_KEY=…`) restent possibles et l'emportent sur le trousseau ; le bundle `.mcpb` de Claude Desktop utilise les champs de son formulaire d'installation.
 
 ## Obtenir les identifiants
 

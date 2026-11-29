@@ -1,5 +1,10 @@
 # Journal des versions
 
+## 0.3.1 – 29/11/2026
+
+- Connecteur local : clés dans le trousseau du système (Keychain, gestionnaire d'identifiants Windows, Secret Service), commande `api-publiques-fr-config` (définir, afficher, tester, supprimer). Plus aucune clé en clair dans la configuration de Claude Code. Variables d'environnement prioritaires.
+- Connecteur distant : le gestionnaire de mots de passe du navigateur peut enregistrer et remplir les identifiants PISTE.
+
 ## 0.3.0 – 29/11/2026
 
 - Connexion à la demande : outils libres sans connexion ; outil Sirene, Légifrance ou Judilibre sans clé = bouton « Connect » dans Claude.
