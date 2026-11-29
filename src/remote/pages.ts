@@ -38,6 +38,16 @@ td:not(:last-child){white-space:nowrap}td:last-child{overflow-wrap:anywhere}
 .ok{color:var(--ok);font-weight:700}.warn{color:var(--ancre);font-weight:700}.ko{color:var(--ko);font-weight:700}.err{border-color:var(--ko);color:var(--ko)}
 code,.url{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.9rem;background:var(--teinte);padding:2px 6px;border-radius:4px;word-break:break-all}
 .url{display:block;padding:10px 12px;margin:8px 0}a{color:var(--ancre)}ol{padding-left:20px}
+.onglets{margin:16px 0}.onglets>input[type=radio]{position:absolute;opacity:0;pointer-events:none}
+.barre{display:flex;flex-wrap:wrap;gap:4px;border-bottom:2px solid var(--ancre)}
+.barre label{margin:0;padding:10px 14px;border:1px solid var(--ligne);border-bottom:none;border-radius:4px 4px 0 0;cursor:pointer;background:#fff;color:var(--encre)}
+.panneau{display:none;border:1px solid var(--ligne);border-top:none;padding:20px;background:#fff}
+#t-insee:checked~.barre label[for=t-insee],#t-piste:checked~.barre label[for=t-piste],#t-libres:checked~.barre label[for=t-libres],#t-stockage:checked~.barre label[for=t-stockage]{background:var(--ancre);color:#fff;border-color:var(--ancre)}
+#t-insee:focus-visible~.barre label[for=t-insee],#t-piste:focus-visible~.barre label[for=t-piste],#t-libres:focus-visible~.barre label[for=t-libres],#t-stockage:focus-visible~.barre label[for=t-stockage]{outline:2px solid var(--accent);outline-offset:2px}
+#t-insee:checked~.p-insee,#t-piste:checked~.p-piste,#t-libres:checked~.p-libres,#t-stockage:checked~.p-stockage{display:block}
+.puce{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:4px;font-size:.75rem;font-weight:400;background:var(--teinte);color:var(--ancre)}
+.puce.vide{background:#F0F1F1;color:var(--gris)}.puce.ok{background:#E3F1E8;color:var(--ok)}.puce.warn{background:var(--teinte)}.puce.error{background:#F8E1DE;color:var(--ko)}
+label[for^=t-] .puce{border:1px solid currentColor}
 footer{color:var(--gris);font-size:.8rem;margin-top:40px;text-align:center}footer b{color:var(--ancre)}
 `;
 
@@ -70,43 +80,72 @@ export function homePage(mcpUrl: string) {
   );
 }
 
+type Onglet = "insee" | "piste" | "libres" | "stockage";
+
 export function authorizePage(o: {
   form: string; client: string; values?: Credentials; checks?: Check[]; error?: string;
   remember?: boolean; requested?: string[]; prefilled?: boolean;
 }) {
   const v = o.values ?? {};
   const fin = (x?: string) => (x ? `…${esc(x.slice(-4))}` : "");
-  const enregistres = [v.inseeApiKey && `clé INSEE (${fin(v.inseeApiKey)})`, v.pisteClientId && `PISTE (Client ID ${fin(v.pisteClientId)})`].filter(Boolean);
-  const etat = o.checks || o.error ? "" : o.prefilled
-    ? `<div class="card"><p style="margin:0">Identifiants de votre dernière connexion sur ce navigateur, préremplis : <b>${enregistres.join(", ") || "aucun"}</b>. Modifiez seulement ce qui change ; un champ vidé retire la clé correspondante.</p></div>`
-    : `<div class="card err"><p style="margin:0">Ce navigateur ne conserve pas d'identifiants d'une connexion précédente. Si vous en aviez déjà enregistré (clé INSEE, identifiants PISTE), ressaisissez tous ceux à conserver : un champ laissé vide retire la clé correspondante.</p></div>`;
-  const checks = o.checks?.length
-    ? `<div class="card"><h2 style="margin-top:0">Résultat du test</h2><table>${o.checks
-        .map((c) => `<tr><td>${esc(c.module)}</td><td class="${c.level === "ok" ? "ok" : c.level === "warn" ? "warn" : "ko"}">${c.level === "ok" ? "OK" : c.level === "warn" ? "Indisponible" : "Échec"}</td><td>${esc(c.message)}</td></tr>`)
-        .join("")}</table></div>`
-    : o.values && !o.error && !o.prefilled
-      ? `<div class="card"><p style="margin:0">Aucun identifiant saisi : seuls les modules sans identifiant seront disponibles.</p></div>`
+  const modulesDe: Record<"insee" | "piste", string[]> = { insee: ["Sirene"], piste: ["PISTE", "Légifrance", "Judilibre"] };
+  const tests = (t: "insee" | "piste") => (o.checks ?? []).filter((c) => modulesDe[t].includes(c.module));
+  const niveau = (t: "insee" | "piste") => {
+    const l = tests(t).map((c) => c.level);
+    return l.includes("error") ? "error" : l.includes("warn") ? "warn" : l.length ? "ok" : undefined;
+  };
+  const puce = (t: "insee" | "piste", valeur?: string) => {
+    const n = niveau(t);
+    if (n) return `<span class="puce ${n}">${n === "ok" ? "OK" : n === "warn" ? "indisponible" : "échec"}</span>`;
+    return valeur ? `<span class="puce">enregistrée ${fin(valeur)}</span>` : `<span class="puce vide">non renseignée</span>`;
+  };
+  const tableTests = (t: "insee" | "piste") => {
+    const l = tests(t);
+    return l.length
+      ? `<table style="margin-top:16px">${l
+          .map((c) => `<tr><td>${esc(c.module)}</td><td class="${c.level === "ok" ? "ok" : c.level === "warn" ? "warn" : "ko"}">${c.level === "ok" ? "OK" : c.level === "warn" ? "Indisponible" : "Échec"}</td><td>${esc(c.message)}</td></tr>`)
+          .join("")}</table>`
       : "";
+  };
+  // Onglet ouvert : celui en échec, sinon INSEE.
+  const ouvert: Onglet = niveau("piste") === "error" && niveau("insee") !== "error" ? "piste" : "insee";
+  const radio = (id: Onglet) => `<input type="radio" name="onglet" id="t-${id}"${ouvert === id ? " checked" : ""}>`;
+
+  const etat = o.checks || o.error ? "" : o.prefilled
+    ? `<div class="card"><p style="margin:0">Identifiants de votre dernière connexion sur ce navigateur, préremplis. Modifiez seulement ce qui change ; un champ vidé retire la clé correspondante.</p></div>`
+    : `<div class="card"><p style="margin:0">Ce navigateur ne conserve pas d'identifiants d'une connexion précédente. Si vous en aviez déjà enregistré, ressaisissez tous ceux à conserver : un champ laissé vide retire la clé correspondante.</p></div>`;
+
   return layout(
     "Connexion – API publiques françaises",
-    `<h1>Connexion</h1><p class="sub">Demande d'accès de <b>${esc(o.client)}</b> au serveur « API publiques françaises ».</p>
-${o.error ? `<div class="card err">${esc(o.error)}</div>` : ""}${etat}${checks}
-<div class="card"><h2 style="margin-top:0">Où sont conservées vos clés ?</h2>
-<p style="margin:0 0 8px">Nulle part sur ce serveur. Les clés saisies ci-dessous sont chiffrées (AES-256-GCM) dans les jetons de connexion que ce serveur remet à Claude. Claude conserve ces jetons pour votre seul compte ; seul ce serveur peut les déchiffrer, au moment de chaque appel aux API publiques.</p>
-<p style="margin:0 0 8px">Durée : la connexion se renouvelle automatiquement jusqu'à 90 jours sans utilisation. Pour retirer l'accès : déconnecter le connecteur dans Claude (Paramètres → Connecteurs), ou révoquer la clé sur le portail de l'INSEE ou de PISTE. Pour changer de clés : déconnecter, puis reconnecter.</p>
-<p class="hint" style="margin:0">Organisation (Team, Enterprise) : chaque membre a sa propre connexion et ses propres clés. La connexion d'un administrateur depuis les paramètres de l'organisation est aussi personnelle ; elle sert à afficher la liste des outils pour régler les autorisations, et ne donne pas ses clés aux autres membres.</p></div>
+    `<h1>Connexion</h1><p class="sub">Demande d'accès de <b>${esc(o.client)}</b> au serveur « API publiques françaises ». Chaque administration a son onglet ; tous les identifiants sont facultatifs.</p>
+${o.error ? `<div class="card err">${esc(o.error)}</div>` : ""}${etat}
 <form method="post" action="/authorize"><input type="hidden" name="form" value="${esc(o.form)}">
-<div class="card"><h2 style="margin-top:0">Sirene (INSEE) — facultatif</h2>
+<div class="onglets">${radio("insee")}${radio("piste")}${radio("libres")}${radio("stockage")}
+<div class="barre" role="tablist">
+<label for="t-insee">INSEE · Sirene ${puce("insee", v.inseeApiKey)}</label>
+<label for="t-piste">PISTE · Légifrance, Judilibre ${puce("piste", v.pisteClientId)}</label>
+<label for="t-libres">Sans clé</label>
+<label for="t-stockage">Stockage</label>
+</div>
+<div class="panneau p-insee"><h2 style="margin-top:0">Sirene — Institut national de la statistique (INSEE)</h2>
 <label for="insee">Clé API</label><input id="insee" name="insee_api_key" type="password" autocomplete="off" value="${esc(v.inseeApiKey)}" spellcheck="false">
-<p class="hint">portail-api.insee.fr → Applications → votre application → Souscriptions → API Sirene.</p></div>
-<div class="card"><h2 style="margin-top:0">Légifrance et Judilibre (PISTE) — facultatif</h2>
+<p class="hint">portail-api.insee.fr → Applications → votre application (mode « simple ») → Souscriptions → API Sirene, plan Public. Gratuite, sans expiration.</p>${tableTests("insee")}</div>
+<div class="panneau p-piste"><h2 style="margin-top:0">Légifrance et Judilibre — plateforme PISTE (DILA, Cour de cassation)</h2>
 <label for="pid">Client ID</label><input id="pid" name="piste_client_id" type="text" autocomplete="username" value="${esc(v.pisteClientId)}" spellcheck="false">
 <label for="psec">Client Secret</label><input id="psec" name="piste_client_secret" type="password" autocomplete="current-password" value="${esc(v.pisteClientSecret)}" spellcheck="false">
 <div class="row"><input id="psb" name="piste_sandbox" type="checkbox"${v.pisteSandbox ? " checked" : ""}><label for="psb">Identifiants de bac à sable (SANDBOX)</label></div>
-<p class="hint">piste.gouv.fr → application PRODUCTION → Identifiants OAuth. Les CGU de Légifrance et JUDILIBRE doivent être acceptées avant la souscription. Le gestionnaire de mots de passe de votre navigateur (Trousseau iCloud, Chrome…) peut enregistrer ce couple et le remplir ensuite sur tous vos appareils synchronisés.</p></div>
-<div class="card"><p style="margin:0"><b>Toujours disponibles, sans identifiant :</b> Annuaire des entreprises, BOFiP-Impôts, data.gouv.fr.</p></div>
-<div class="card"><div class="row" style="margin-top:0"><input id="rem" name="remember" type="checkbox"${o.remember ? " checked" : ""}><label for="rem">Mémoriser mes clés sur ce navigateur</label></div>
-<p class="hint">Après chaque autorisation, vos clés restent chiffrées dans un cookie de ce navigateur jusqu'à sa fermeture, pour préremplir ce formulaire si vous ajoutez ou changez une clé. Case cochée : conservation 90 jours. À éviter sur un poste partagé ; pour tout effacer, vider les champs et autoriser.</p></div>
+<p class="hint">piste.gouv.fr → application PRODUCTION → Identifiants OAuth. Accepter les CGU de Légifrance et JUDILIBRE avant de les cocher dans l'application. Le gestionnaire de mots de passe de votre navigateur peut enregistrer ce couple.</p>${tableTests("piste")}</div>
+<div class="panneau p-libres"><h2 style="margin-top:0">Toujours disponibles</h2>
+<table><tr><th>Source</th><th>Administration</th></tr>
+<tr><td>Annuaire des entreprises</td><td>DINUM</td></tr><tr><td>BOFiP-Impôts</td><td>DGFiP</td></tr><tr><td>data.gouv.fr</td><td>DINUM</td></tr></table>
+<p class="hint">Aucun identifiant : ces outils fonctionnent même sans connexion.</p></div>
+<div class="panneau p-stockage"><h2 style="margin-top:0">Où sont conservées vos clés ?</h2>
+<p>Nulle part sur ce serveur. Elles sont chiffrées (AES-256-GCM) dans les jetons de connexion que ce serveur remet à Claude, qui les conserve pour votre seul compte ; seul ce serveur peut les déchiffrer, au moment de chaque appel. Le connecteur fonctionne ainsi sur le web, Claude Desktop, mobile et Cowork sans nouvelle saisie.</p>
+<p>Pour ajouter ou changer une clé : demander à Claude « modifie mes identifiants API publiques ». Pour retirer l'accès : déconnecter le connecteur dans Claude, ou révoquer la clé sur le portail de l'administration.</p>
+<p class="hint" style="margin:0">Organisation (Team, Enterprise) : chaque membre a sa propre connexion et ses propres clés.</p></div>
+</div>
+<div class="card"><div class="row" style="margin-top:0"><input id="rem" name="remember" type="checkbox"${o.remember ? " checked" : ""}><label for="rem">Mémoriser mes clés sur ce navigateur (90 jours)</label></div>
+<p class="hint">Sans cette case, les clés restent chiffrées dans un cookie de ce navigateur jusqu'à sa fermeture, pour préremplir ce formulaire. À éviter sur un poste partagé.</p></div>
 <div class="actions"><button class="primary" name="action" value="autoriser">Autoriser</button><button name="action" value="tester">Tester les identifiants</button><button class="link" name="action" value="refuser" formnovalidate>Refuser</button></div>
 </form>`,
   );
