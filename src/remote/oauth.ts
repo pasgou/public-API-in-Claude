@@ -129,20 +129,26 @@ export async function authorizeGet(req: Request, res: Response, s: OAuthSettings
   const form: FormState = { cid: client.id, ru: q.redirect_uri!, cc: q.code_challenge, st: q.state, sc: q.scope ?? "", rs: s.resource, lb: client.label };
   const saved = readKeysCookie(req);
   res.type("html").send(
-    authorizePage({ form: seal("form", form, TTL.form), client: client.label, values: saved, remember: Boolean(saved), requested: requestedModules(form.sc), prefilled: Boolean(saved) }),
+    authorizePage({
+      form: seal("form", form, TTL.form), client: client.label, values: saved?.c, remember: saved?.p ?? false,
+      requested: requestedModules(form.sc), prefilled: Boolean(saved),
+    }),
   );
 }
 
 // ---------- Mémorisation facultative des clés dans le navigateur (cookie scellé, jamais stocké côté serveur) ----------
 
 const COOKIE = "apf_cles";
-function readKeysCookie(req: Request): Credentials | undefined {
+/** p = persistant (case « Mémoriser » cochée, 90 jours) ; sinon cookie de session (jusqu'à la fermeture du navigateur). */
+function readKeysCookie(req: Request): { c: Credentials; p: boolean } | undefined {
   const raw = (req.headers.cookie ?? "").split(";").map((c) => c.trim()).find((c) => c.startsWith(`${COOKIE}=`));
-  return raw ? open<{ c: Credentials }>("cookie", decodeURIComponent(raw.slice(COOKIE.length + 1)))?.c : undefined;
+  return raw ? open<{ c: Credentials; p: boolean }>("cookie", decodeURIComponent(raw.slice(COOKIE.length + 1))) : undefined;
 }
-function writeKeysCookie(res: Response, c: Credentials | undefined, secure: boolean) {
+function writeKeysCookie(res: Response, c: Credentials | undefined, persistent: boolean, secure: boolean) {
   const attrs = `Path=/authorize; HttpOnly; SameSite=Lax${secure ? "; Secure" : ""}`;
-  res.append("Set-Cookie", c ? `${COOKIE}=${seal("cookie", { c }, TTL.refresh)}; Max-Age=${TTL.refresh}; ${attrs}` : `${COOKIE}=; Max-Age=0; ${attrs}`);
+  if (!c) return void res.append("Set-Cookie", `${COOKIE}=; Max-Age=0; ${attrs}`);
+  const value = seal("cookie", { c, p: persistent }, persistent ? TTL.refresh : 12 * 3600);
+  res.append("Set-Cookie", `${COOKIE}=${value}; ${persistent ? `Max-Age=${TTL.refresh}; ` : ""}${attrs}`);
 }
 const requestedModules = (scope: string): Scope[] => MODULE_SCOPES.filter((m) => scope.split(" ").includes(m));
 
@@ -191,7 +197,9 @@ export async function authorizePost(req: Request, res: Response, s: OAuthSetting
       }),
     );
   }
-  writeKeysCookie(res, remember && (creds.inseeApiKey || creds.pisteClientId) ? creds : undefined, s.issuer.startsWith("https:"));
+  // Toujours conserver les clés le temps de la session du navigateur (préremplissage lors d'un ajout ou changement de clé) ;
+  // 90 jours si « Mémoriser » est coché. Aucune clé : cookie effacé.
+  writeKeysCookie(res, creds.inseeApiKey || creds.pisteClientId ? creds : undefined, remember, s.issuer.startsWith("https:"));
   // Portée du jeton = modules effectivement configurés (+ offline_access si demandé).
   const sc = grantedScopes(creds, f.sc.split(" ").includes("offline_access"));
   const code = seal("code", { c: creds, cid: f.cid, ru: f.ru, cc: f.cc, rs: f.rs, sc, jti: randomUUID() }, TTL.code);

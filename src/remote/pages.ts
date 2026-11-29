@@ -75,10 +75,11 @@ export function authorizePage(o: {
   remember?: boolean; requested?: string[]; prefilled?: boolean;
 }) {
   const v = o.values ?? {};
-  // Claude demande l'union des scopes déclarés : impossible de savoir quel module a déclenché la demande.
-  const demande = o.requested?.length && !o.checks
-    ? `<div class="card"><p style="margin:0">Claude demande à compléter vos identifiants. Renseignez au moins ceux du module dont vous avez besoin ; les autres champs restent facultatifs, et un champ laissé vide retire la clé correspondante.</p></div>`
-    : "";
+  const fin = (x?: string) => (x ? `…${esc(x.slice(-4))}` : "");
+  const enregistres = [v.inseeApiKey && `clé INSEE (${fin(v.inseeApiKey)})`, v.pisteClientId && `PISTE (Client ID ${fin(v.pisteClientId)})`].filter(Boolean);
+  const etat = o.checks || o.error ? "" : o.prefilled
+    ? `<div class="card"><p style="margin:0">Identifiants de votre dernière connexion sur ce navigateur, préremplis : <b>${enregistres.join(", ") || "aucun"}</b>. Modifiez seulement ce qui change ; un champ vidé retire la clé correspondante.</p></div>`
+    : `<div class="card err"><p style="margin:0">Ce navigateur ne conserve pas d'identifiants d'une connexion précédente. Si vous en aviez déjà enregistré (clé INSEE, identifiants PISTE), ressaisissez tous ceux à conserver : un champ laissé vide retire la clé correspondante.</p></div>`;
   const checks = o.checks?.length
     ? `<div class="card"><h2 style="margin-top:0">Résultat du test</h2><table>${o.checks
         .map((c) => `<tr><td>${esc(c.module)}</td><td class="${c.level === "ok" ? "ok" : c.level === "warn" ? "warn" : "ko"}">${c.level === "ok" ? "OK" : c.level === "warn" ? "Indisponible" : "Échec"}</td><td>${esc(c.message)}</td></tr>`)
@@ -89,7 +90,7 @@ export function authorizePage(o: {
   return layout(
     "Connexion – API publiques françaises",
     `<h1>Connexion</h1><p class="sub">Demande d'accès de <b>${esc(o.client)}</b> au serveur « API publiques françaises ».</p>
-${o.error ? `<div class="card err">${esc(o.error)}</div>` : ""}${demande}${checks}
+${o.error ? `<div class="card err">${esc(o.error)}</div>` : ""}${etat}${checks}
 <div class="card"><h2 style="margin-top:0">Où sont conservées vos clés ?</h2>
 <p style="margin:0 0 8px">Nulle part sur ce serveur. Les clés saisies ci-dessous sont chiffrées (AES-256-GCM) dans les jetons de connexion que ce serveur remet à Claude. Claude conserve ces jetons pour votre seul compte ; seul ce serveur peut les déchiffrer, au moment de chaque appel aux API publiques.</p>
 <p style="margin:0 0 8px">Durée : la connexion se renouvelle automatiquement jusqu'à 90 jours sans utilisation. Pour retirer l'accès : déconnecter le connecteur dans Claude (Paramètres → Connecteurs), ou révoquer la clé sur le portail de l'INSEE ou de PISTE. Pour changer de clés : déconnecter, puis reconnecter.</p>
@@ -105,7 +106,7 @@ ${o.error ? `<div class="card err">${esc(o.error)}</div>` : ""}${demande}${check
 <p class="hint">piste.gouv.fr → application PRODUCTION → Identifiants OAuth. Les CGU de Légifrance et JUDILIBRE doivent être acceptées avant la souscription.</p></div>
 <div class="card"><p style="margin:0"><b>Toujours disponibles, sans identifiant :</b> Annuaire des entreprises, BOFiP-Impôts, data.gouv.fr.</p></div>
 <div class="card"><div class="row" style="margin-top:0"><input id="rem" name="remember" type="checkbox"${o.remember ? " checked" : ""}><label for="rem">Mémoriser mes clés sur ce navigateur</label></div>
-<p class="hint">Elles sont alors conservées chiffrées dans un cookie de ce navigateur (90 jours), pour préremplir ce formulaire la prochaine fois : ajout ou changement de clé sans tout ressaisir. À éviter sur un poste partagé. Décocher puis autoriser efface le cookie.</p></div>
+<p class="hint">Après chaque autorisation, vos clés restent chiffrées dans un cookie de ce navigateur jusqu'à sa fermeture, pour préremplir ce formulaire si vous ajoutez ou changez une clé. Case cochée : conservation 90 jours. À éviter sur un poste partagé ; pour tout effacer, vider les champs et autoriser.</p></div>
 <div class="actions"><button class="primary" name="action" value="autoriser">Autoriser</button><button name="action" value="tester">Tester les identifiants</button><button class="link" name="action" value="refuser" formnovalidate>Refuser</button></div>
 </form>`,
   );

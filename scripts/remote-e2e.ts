@@ -52,6 +52,7 @@ const redirectUsed = "http://localhost:4555/callback";
 const authUrl = `${as.authorization_endpoint}?${new URLSearchParams({ response_type: "code", client_id, redirect_uri: redirectUsed, code_challenge: challenge, code_challenge_method: "S256", state: "xyz", resource: prm.resource, scope: "offline_access" })}`;
 const page = await (await fetch(authUrl)).text();
 const form = page.match(/name="form" value="([^"]+)"/)?.[1];
+assert.match(page, /ne conserve pas d'identifiants/, "avertissement de perte des clés absent");
 assert.ok(form, "page de connexion sans formulaire");
 const post = (body: Record<string, string>) =>
   fetch(as.authorization_endpoint, { method: "POST", redirect: "manual", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(body) });

@@ -1,5 +1,12 @@
 # Journal des versions
 
+## 0.3.0 – 29/11/2026
+
+- Connexion à la demande : outils libres sans connexion ; outil Sirene, Légifrance ou Judilibre sans clé = bouton « Connect » dans Claude.
+- Nouvel outil `apis_publiques_identifiants` (connecteur distant) pour ajouter ou changer ses clés sans déconnecter le connecteur. **Organisations : l'administrateur doit régler la permission de ce nouvel outil.**
+- Page de connexion : clés précédentes préremplies (cookie chiffré du navigateur, session ou 90 jours) et affichées masquées ; une panne d'API publique n'empêche plus d'autoriser ; stockage des clés expliqué.
+- Les 22 outils sont toujours listés (restrictions par outil en organisation).
+
 ## 0.2.1 – 27/11/2026
 
 - Déploiement automatique sur Scaleway Serverless Containers (GitHub Action) ; sonde `/health` indiquant le commit déployé.

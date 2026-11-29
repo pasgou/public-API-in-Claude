@@ -8,7 +8,7 @@ import { registerLegifrance } from "./tools/legifrance.js";
 import { registerSirene } from "./tools/sirene.js";
 import { registerIdentifiants, registerStatut } from "./tools/statut.js";
 
-export const VERSION = "0.2.1";
+export const VERSION = "0.3.0";
 
 /** Une instance par connexion stdio ou par requête HTTP, avec les identifiants de l'utilisateur concerné. */
 /**
