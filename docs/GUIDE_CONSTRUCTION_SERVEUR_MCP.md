@@ -1,12 +1,12 @@
 # Guide de construction d'un serveur MCP pour API publiques
 
-Mis à jour le 28/11/2026 – état du dépôt : version 0.2.1
+Mis à jour le 29/11/2026 – état du dépôt : version 0.3.2
 
 Projet développé par Khétys. Dépôt : https://github.com/pasgou/public-API-in-Claude
 
 ## Objet et usage
 
-Ce guide décrit les décisions, gabarits et pièges du présent dépôt pour qu'ils soient réutilisés lors de la construction d'un autre serveur MCP du même type : connexion de Claude à une ou plusieurs API publiques, en local (stdio, bundle `.mcpb`) et à distance (connecteur personnalisé Claude, OAuth).
+Ce guide décrit les décisions, gabarits et pièges du présent dépôt pour qu'ils soient réutilisés lors de la construction d'un autre serveur MCP du même type : connexion de Claude à une ou plusieurs API publiques, en local (stdio : installeur sans prérequis, trousseau du système, bundle `.mcpb` en dépannage) et à distance (connecteur personnalisé Claude, OAuth, connexion à la demande).
 
 Il ne retrace pas l'historique du projet. Chaque section renvoie au fichier du dépôt qui fait foi ; en cas d'écart, le code l'emporte sur ce guide.
 
@@ -15,7 +15,7 @@ Il ne retrace pas l'historique du projet. Chaque section renvoie au fichier du d
 | Trouver et lire la documentation d'une API | 1 |
 | Poser l'ossature du serveur | 2 |
 | Écrire un outil | 3 |
-| Livrer un bundle Claude Desktop | 4 |
+| Installer en local (Claude Desktop et Claude Code) | 4 |
 | Exposer un connecteur distant (OAuth) | 5 |
 | Déployer | 6 |
 | Tester | 7 |
@@ -100,7 +100,7 @@ Le contributeur du projet est nommé (auteur du dépôt, du bundle, des guides :
 | Validation | zod v4 (`import * as z from "zod/v4"`), `z.strictObject` | Paramètres inconnus refusés, erreurs lisibles par le modèle |
 | Transports | stdio (local) et Streamable HTTP sans état (distant) | Un seul code d'outils pour les deux |
 | Serveur HTTP | Express 5 + intergiciels du SDK (`hostHeaderValidation`, `originValidation`, `requireBearerAuth`, `mcpAuthMetadataRouter`) | Contrôles fournis par le SDK, ordre des routes maîtrisé (sonde de santé avant le contrôle `Host`, section 8, piège 13) |
-| Dépendances d'exécution | 5 (`package.json`) | Surface réduite, bundle léger |
+| Dépendances d'exécution | 5, plus `@napi-rs/keyring` en dépendance facultative (`package.json`) | Surface réduite ; le trousseau est chargé à la demande (4.2) |
 
 Arborescence :
 
@@ -112,9 +112,15 @@ src/
   http.ts           client HTTP unique
   format.ts         élagage, HTML → texte, fenêtres, annotations
   piste.ts          OAuth client credentials (fournisseur d'API)
+  keychain.ts       trousseau du système (connecteur local)
+  cli-config.ts     commande de saisie des identifiants dans le trousseau
+  register-claude.ts déclaration du serveur dans Claude Desktop
   tools/<module>.ts un fichier par API, une fonction registerX(server, creds)
-  remote/           serveur distant : main, oauth, seal, check, pages, ratelimit
-scripts/            smoke.ts, remote-e2e.ts, call.ts, build-mcpb.sh
+  remote/           serveur distant : main, gate, oauth, seal, check, pages, ratelimit
+scripts/            smoke.ts, remote-e2e.ts, call.ts, test-keychain.ts, test-register.ts, build-mcpb.sh
+install/            install.sh, install.ps1, LISEZ-MOI.txt (installeur local)
+packaging/          build_cli_bundle.sh (paquet d'installation .zip)
+public/             logo et polices des pages du serveur distant, servis localement
 mcpb/               manifest.json, icon.png
 ```
 
@@ -123,27 +129,30 @@ mcpb/               manifest.json, icon.png
 Une seule fonction construit le serveur pour un jeu d'identifiants ; l'entrée locale et l'entrée distante l'appellent (`src/server.ts`) :
 
 ```ts
-export function createServer(creds: Credentials): McpServer {
+export function createServer(creds: Credentials, opts: { allModules?: boolean } = {}): McpServer {
   const server = new McpServer({ name: "api-publiques-fr", version: VERSION }, { instructions: "..." });
   registerStatut(server, creds);
-  registerEntreprises(server);          // modules libres : toujours
-  if (hasInsee(creds)) registerSirene(server, creds);
-  if (hasPiste(creds)) { registerLegifrance(server, creds); registerJudilibre(server, creds); }
+  if (opts.allModules) registerIdentifiants(server, creds);   // distant seulement (5.8)
+  registerEntreprises(server);                                // modules libres : toujours
+  if (opts.allModules || hasInsee(creds)) registerSirene(server, creds);
+  if (opts.allModules || hasPiste(creds)) { registerLegifrance(server, creds); registerJudilibre(server, creds); }
   return server;
 }
 ```
 
-- **stdio** (`src/index.ts`) : `serveStdio(() => createServer(credentialsFromEnv()))`.
-- **HTTP** (`src/remote/main.ts`) : `createMcpHandler(({ authInfo }) => createServer(authInfo?.extra?.creds ?? {}))` — une instance par requête, avec les identifiants de l'utilisateur extraits de son jeton.
+- **stdio** (`src/index.ts`) : identifiants issus de l'environnement, sinon du trousseau (4.2) ; `serveStdio(() => createServer(creds))` — seuls les modules configurés sont exposés : pas de bruit dans le contexte du modèle.
+- **HTTP** (`src/remote/main.ts`) : `createMcpHandler(({ authInfo }) => createServer(authInfo?.extra?.creds ?? {}, { allModules: true }))` — une instance par requête, avec les identifiants extraits du jeton ; **tous les outils sont toujours listés**, avec ou sans jeton.
 
-Un module sans identifiants n'enregistre **aucun outil** : pas de bruit dans le contexte du modèle, pas d'appel voué au 401. Les identifiants sont passés en paramètre, jamais lus dans `process.env` depuis un outil : c'est ce qui rend le même code utilisable en multi-utilisateur.
+Pourquoi la différence : dans une organisation Claude Team ou Enterprise, l'administrateur règle les permissions **outil par outil** à partir de la liste que renvoie le serveur ; cette liste doit donc être la même pour tous les membres, quelles que soient leurs clés. Un outil distant appelé sans les identifiants requis est intercepté avant le SDK et déclenche la connexion (5.8) ; en dernier recours, l'outil lève une erreur qui dit comment saisir la clé.
+
+Les identifiants sont passés en paramètre, jamais lus dans `process.env` depuis un outil : c'est ce qui rend le même code utilisable en multi-utilisateur.
 
 ### 2.3 Configuration
 
 `src/config.ts` sépare :
 
 - la **configuration statique** commune (`config` : User-Agent, URL de base, chemins surchargeables comme `LEGIFRANCE_BASE_PATH`) ;
-- les **identifiants par utilisateur** (`Credentials`), lus de l'environnement en local, du jeton en distant.
+- les **identifiants par utilisateur** (`Credentials`), lus en local de l'environnement puis du trousseau (`src/keychain.ts`, variable renseignée prioritaire), en distant du jeton.
 
 Une seule fonction lit l'environnement et neutralise les valeurs vides et les gabarits MCPB non substitués :
 
@@ -157,7 +166,9 @@ export function env(name: string): string | undefined {
 
 ### 2.4 Outil de statut
 
-Toujours exposé (`src/tools/statut.ts`) : liste des modules, actifs ou non, mode d'accès et procédure d'obtention des identifiants. La description dit quand l'appeler (« si un outil attendu est absent »). Le statut « actif » signifie seulement « identifiants chargés » : le guide utilisateur le précise, et la page de connexion distante teste réellement les identifiants (5.6).
+Toujours exposé (`src/tools/statut.ts`) : liste des modules, actifs ou non, mode d'accès et procédure d'obtention des identifiants. La description dit quand l'appeler (« si un outil attendu est absent »). Le statut « actif » signifie seulement « identifiants chargés » : le guide utilisateur le précise, et la page de connexion distante comme la commande `api-publiques-fr-config tester` testent réellement les identifiants (5.6).
+
+En distant, un second outil, `apis_publiques_identifiants`, rouvre la page de connexion pour ajouter, changer ou retirer des clés sans déconnecter le connecteur (5.8). Ses annotations le déclarent non idempotent. Les messages d'erreur 401 et « clé non renseignée » renvoient vers lui ou vers la variable d'environnement locale.
 
 ### 2.5 Client HTTP unique
 
@@ -303,7 +314,46 @@ server.registerTool(
 
 ## 4. Distribution locale
 
-### 4.1 Bundle `.mcpb` (Claude Desktop)
+Trois voies, par ordre de préférence : installeur sans prérequis qui déclare le serveur dans Claude Desktop et Claude Code avec des identifiants dans le trousseau du système (4.1, 4.2) ; bundle `.mcpb` pour Claude Desktop seul, en dépannage (4.3) ; installation depuis les sources pour le développement (4.4). Ne pas cumuler l'installeur et le bundle : les outils apparaîtraient en double.
+
+### 4.1 Installeur sans prérequis (Claude Desktop + Claude Code)
+
+Adapté du skill `app-command-simple` (conçu pour Python et uv) à un serveur Node.js. Paquet `api-publiques-fr-<version>-cli.zip` construit par `packaging/build_cli_bundle.sh` (`npm run pack:cli`) : `app/` (serveur compilé, `package.json`, `package-lock.json`, licence), `install.sh` (macOS, Linux), `install.ps1` (Windows), `LISEZ-MOI.txt`.
+
+| Étape | `install.sh` | `install.ps1` |
+| --- | --- | --- |
+| Node.js privé | version fixée (LTS), téléchargée sur nodejs.org, **empreinte comparée à `SHASUMS256.txt`**, installée dans le profil (`~/Library/Application Support/<nom>` sur macOS, `$XDG_DATA_HOME` ou `~/.local/share` sous Linux) | idem dans `%LOCALAPPDATA%\<nom>` |
+| Serveur | copie dans `app.new`, `npm ci --omit=dev`, puis bascule vers `app` (mise à jour sans état intermédiaire) | idem |
+| Commandes | lanceurs `~/.local/bin/<nom>-config`, `-register-claude`, `-mcp-server` pointant sur le Node privé ; ajout au PATH dans les fichiers de profil du shell | fichiers `.cmd` dans `%LOCALAPPDATA%\<nom>\bin`, ajouté au PATH utilisateur |
+| Claude Desktop | `<nom>-register-claude` écrit l'entrée `mcpServers` (sauvegarde `.bak`, autres serveurs et réglages conservés), **sans aucune clé** | idem |
+| Claude Code | si `claude` est présent : `claude mcp add-json --scope user <nom> "$(<nom>-register-claude --print)"` ; à défaut, la commande à lancer est affichée | idem, guillemets échappés pour Windows PowerShell 5 |
+| Clés | rien n'est demandé par le script ; l'utilisateur lance ensuite `<nom>-config` une seule fois | idem |
+
+Points de conception :
+
+- **aucun droit administrateur, aucun prérequis** : seules nodejs.org et registry.npmjs.org doivent être joignables ;
+- **même commande de lancement** pour Claude Desktop et Claude Code (Node privé + `dist/index.js`) : les deux lisent les mêmes identifiants dans le trousseau, saisis une seule fois ;
+- **réexécutable** : relancer le script met à jour Node (si la version change) et le serveur ; la désinstallation est affichée en fin de script ;
+- `install.ps1` est enregistré en **UTF-8 avec BOM** (sans BOM, Windows PowerShell 5.1 lit mal les accents) ; `build_cli_bundle.sh` vérifie la présence du BOM et des fichiers attendus, puis affiche l'empreinte SHA-256 du paquet ;
+- essai isolé sans toucher au poste : `HOME=$(mktemp -d) sh install.sh`, puis `claude mcp get <nom>` avec le même `HOME` (état « Connected ») ;
+- emplacement de la configuration de Claude Desktop calculé par plateforme (`src/register-claude.ts`) ; sous Linux, `XDG_CONFIG_HOME` vide doit être traité comme absent (opérateur `||`, pas `??`, piège 23).
+
+État de validation : macOS validé le 29/11/2026 (`docs/RECETTE_CONNECTEUR_DISTANT.md`, cas L1 à L3) ; Windows non testé ; Linux testé en conteneur sans trousseau.
+
+### 4.2 Identifiants dans le trousseau du système
+
+`src/keychain.ts`, sur le modèle de serveurs MCP antérieurs du même contributeur : les clés ne sont jamais écrites en clair dans une configuration (Claude Desktop, Claude Code, fichier `.env`).
+
+- bibliothèque `@napi-rs/keyring` (Keychain macOS, gestionnaire d'identifiants Windows, Secret Service Linux), en **dépendance facultative chargée dynamiquement** (`await import(...)`) : absente (bundle `.mcpb`, conteneur), le serveur se rabat sur les variables d'environnement ; elle est déclarée `--external` dans la construction esbuild du bundle ;
+- un service (`api-publiques-fr`), une entrée par identifiant ;
+- **priorité** : variable d'environnement renseignée, sinon trousseau ; la source est indiquée au démarrage et par `afficher` ;
+- **Linux** : le magasin Secret Service est exigé ; le repli `keyutils` de la bibliothèque est en mémoire et ne survit pas au redémarrage (il ne sert qu'aux tests, variable `APF_KEYRING_STORE`) ; sans Secret Service, l'installeur conseille gnome-keyring ou KWallet ;
+- commande `<nom>-config` (`src/cli-config.ts`) : `definir` (assistant, saisie masquée, Entrée = conserver, « - » = supprimer), `afficher` (valeurs masquées aux 4 derniers caractères, avec leur source), `tester` (même test réel que la page de connexion distante, `src/remote/check.ts`), `supprimer` ;
+- tests sans trousseau réel : `scripts/test-keychain.ts` injecte un trousseau simulé en mémoire (`__setKeyringForTests`).
+
+### 4.3 Bundle `.mcpb` (Claude Desktop seul, dépannage)
+
+Depuis la version 0.3.2, le bundle sert de solution de dépannage : ses identifiants sont saisis dans le formulaire de l'extension et conservés par Claude Desktop, pas dans le trousseau, et ne sont donc pas partagés avec Claude Code.
 
 Source : spécification MCPB `MANIFEST.md` (dépôt modelcontextprotocol/mcpb), manifest 0.3. Fichier : `mcpb/manifest.json`.
 
@@ -321,22 +371,23 @@ Construction (`scripts/build-mcpb.sh`, `npm run pack:mcpb`) :
 ```bash
 npx esbuild src/index.ts --bundle --platform=node --target=node20 --format=esm \
   --banner:js="import { createRequire } from 'module'; const require = createRequire(import.meta.url);" \
-  --outfile=mcpb/build/server/index.js
+  --external:@napi-rs/keyring --outfile=mcpb/build/server/index.js
 npx mcpb validate mcpb/build/manifest.json
 npx mcpb pack mcpb/build "dist/api-publiques-fr-${VERSION}.mcpb"
 ```
 
 Un seul fichier JS, sans `node_modules` : bundle léger, pas d'installation de dépendances sur le poste. La bannière `createRequire` est nécessaire pour les dépendances CommonJS embarquées dans un bundle ESM. `mcpb validate` est exécuté avant `pack` et fait échouer la construction.
 
-### 4.2 Claude Code
+### 4.4 Depuis les sources
 
 ```bash
-claude mcp add <nom> -s user -e CLE_API=... -- node "$PWD/dist/index.js"
+npm ci && npm run build && npm run config
+claude mcp add <nom> -s user -- node "$PWD/dist/index.js"
 ```
 
-Omettre les `-e` des modules non souhaités. Documenté dans le `README.md`.
+Les identifiants sont lus dans le trousseau ; `-e CLE=...` reste possible (prioritaire) mais écrit la clé en clair dans la configuration de Claude Code.
 
-### 4.3 Releases GitHub
+### 4.5 Releases GitHub
 
 Workflow `.github/workflows/release.yml` :
 
@@ -344,8 +395,8 @@ Workflow `.github/workflows/release.yml` :
 | --- | --- |
 | Déclencheurs | tag `v*`, ou lancement manuel avec `version`, `target` (SHA complet), `latest`, `replace` |
 | Garde-fou | la version demandée doit égaler celle de `mcpb/manifest.json` du commit construit, sinon échec |
-| Construction | `npm ci`, `npm run build`, `npm run pack:mcpb` |
-| Artefacts | `.mcpb` + empreinte `.sha256` |
+| Construction | `npm ci`, `npm run build`, `npm run pack:mcpb`, puis `npm run pack:cli` si le script de paquet existe |
+| Artefacts | `.mcpb` et paquet d'installation `-cli.zip`, chacun avec son empreinte `.sha256` |
 | Notes | section `## <version>` extraite de `docs/CHANGELOG.md` du commit de lancement |
 | Publication | `gh release create`, ou `upload --clobber` si la release existe ; `replace` supprime release et tag avant republication |
 | Droits | `permissions: contents: write`, jeton `github.token` |
@@ -368,7 +419,8 @@ Source : documentation Claude sur l'authentification des connecteurs (référenc
 
 | Exigence | Mise en œuvre |
 | --- | --- |
-| Requête non authentifiée sur `/mcp` : 401 avec `WWW-Authenticate` contenant `resource_metadata` | `requireBearerAuth({ verifier, expectedResource, resourceMetadataUrl })` |
+| Accès refusé faute de jeton : 401 avec `WWW-Authenticate` contenant `resource_metadata` (et `scope`) | `requireBearerAuth` pour un jeton présent mais invalide ; porte d'accès `lazyAuthGate` pour un outil protégé appelé sans jeton (5.8) |
+| Jeton sans les droits requis : 403 `insufficient_scope` (« step-up ») | `lazyAuthGate` (5.8) |
 | Métadonnées de ressource protégée (RFC 9728) | `mcpAuthMetadataRouter` : `/.well-known/oauth-protected-resource…` |
 | Métadonnées du serveur d'autorisation (RFC 8414) | même routeur : `/.well-known/oauth-authorization-server` |
 | Enregistrement du client : CIMD prioritaire, DCR en repli | `client_id_metadata_document_supported: true` ; `POST /register` (RFC 7591) |
@@ -380,7 +432,7 @@ Source : documentation Claude sur l'authentification des connecteurs (référenc
 | Paramètre `resource` | comparé à l'URL `/mcp` sur `/authorize` et `/token` (`invalid_target`) |
 | Paramètre `iss` dans la réponse d'autorisation | `authorization_response_iss_parameter_supported: true`, `iss` ajouté à toutes les redirections |
 
-Métadonnées publiées (`src/remote/main.ts`) :
+Métadonnées publiées (`src/remote/main.ts`) ; une portée par module protégé (`MODULE_SCOPES`, `src/remote/gate.ts`) :
 
 ```ts
 const oauthMetadata = {
@@ -388,7 +440,7 @@ const oauthMetadata = {
   registration_endpoint: `${issuer}/register`,
   response_types_supported: ["code"], grant_types_supported: ["authorization_code", "refresh_token"],
   code_challenge_methods_supported: ["S256"], token_endpoint_auth_methods_supported: ["none"],
-  scopes_supported: ["offline_access"], client_id_metadata_document_supported: true,
+  scopes_supported: ["sirene", "piste", "offline_access"], client_id_metadata_document_supported: true,
   authorization_response_iss_parameter_supported: true,
 };
 ```
@@ -407,13 +459,13 @@ const oauthMetadata = {
 `src/remote/seal.ts`. Le serveur ne stocke rien : les identifiants INSEE / PISTE de l'utilisateur voyagent chiffrés dans ses propres jetons.
 
 - Format : `base64url(IV 12 octets | tag GCM 16 octets | JSON chiffré)`, AES-256-GCM ; le JSON contient `exp`.
-- Une clé par usage, dérivée de `SERVER_SECRET` par HKDF-SHA256 (`info = seal:<usage>`) : `client`, `form`, `code`, `access`, `refresh`. Un code d'autorisation ne peut pas être présenté comme jeton d'accès.
+- Une clé par usage, dérivée de `SERVER_SECRET` par HKDF-SHA256 (`info = seal:<usage>`) : `client`, `form`, `code`, `access`, `refresh`, `cookie`. Un code d'autorisation ne peut pas être présenté comme jeton d'accès.
 - `open()` renvoie `undefined` si le jeton est falsifié, d'un autre usage ou expiré ; aucune exception ne remonte.
 - `SERVER_SECRET` : au moins 32 octets en base64url (`openssl rand -base64 48`), vérifié au démarrage.
 
 Durées (`TTL`) : formulaire 15 min, code 5 min, accès 1 h, rafraîchissement 90 jours, client DCR 10 ans.
 
-Chaîne complète : `/register` scelle le client → `GET /authorize` scelle l'état du formulaire (client, redirection, PKCE, `state`, ressource) dans un champ caché → `POST /authorize` scelle un code contenant les identifiants et un `jti` → `/token` vérifie client, redirection, PKCE et `jti`, puis émet accès et rafraîchissement scellés → `verifyAccessToken` ouvre le jeton et place les identifiants dans `authInfo.extra.creds` → `createServer(creds)`.
+Chaîne complète : `/register` scelle le client → `GET /authorize` scelle l'état du formulaire (client, redirection, PKCE, `state`, ressource) dans un champ caché → `POST /authorize` scelle un code contenant les identifiants et un `jti` → `/token` vérifie client, redirection, PKCE et `jti`, puis émet accès et rafraîchissement scellés, avec la portée réellement accordée (modules dont les identifiants ont été fournis, plus `offline_access`) et la date d'autorisation `iat`, conservée lors des rafraîchissements → `verifyAccessToken` ouvre le jeton et place les identifiants dans `authInfo.extra.creds` → `createServer(creds)`.
 
 ### 5.4 Limites assumées de la conception sans état
 
@@ -427,28 +479,44 @@ Chaîne complète : `/register` scelle le client → `GET /authorize` scelle l'�
 | Limitation de débit en mémoire | compteurs par instance | une instance, ou stockage partagé |
 | Taille des jetons | les identifiants chiffrés allongent les jetons | acceptable pour quelques champs |
 | Changement de `SERVER_SECRET` | tous les utilisateurs doivent se reconnecter | conserver le secret dans un coffre |
+| Pas de mémoire des clés d'un utilisateur | lors d'une nouvelle autorisation (ajout d'une clé, changement), la page rouverte par Claude ne reçoit pas l'ancien jeton et ne connaît pas les clés déjà saisies : sans précaution, elles sont perdues (anomalie A1, `docs/RECETTE_CONNECTEUR_DISTANT.md`) | cookie scellé dans le navigateur (5.5) et avertissement explicite ; seule parade complète : un compte utilisateur côté serveur |
+
+**Limite structurelle.** Un serveur sans état ne peut pas retrouver les clés d'un utilisateur au moment d'une réautorisation : il ne sait pas qui se connecte. Les connecteurs qui conservent les autorisations d'une connexion à l'autre (par exemple ceux des services Google) s'appuient sur un compte utilisateur tenu par le fournisseur. Pour obtenir ce confort, il faut un compte utilisateur et un stockage chiffré côté serveur, ce qui fait perdre l'avantage « aucune donnée conservée ». Le cookie scellé est un compromis : il ne vaut que pour le navigateur où l'utilisateur s'est connecté.
 
 ### 5.5 Page de connexion
 
 `src/remote/pages.ts`, servie par `GET /authorize` :
 
-- un bloc par fournisseur d'identifiants, chaque champ facultatif, secrets en `type="password"`, `autocomplete="off"`, `spellcheck="false"` ;
+- un bloc par fournisseur d'identifiants, chaque champ facultatif, secrets en `type="password"`, `spellcheck="false"` ;
+- **gestionnaire de mots de passe du navigateur** pour le couple PISTE : `autocomplete="username"` sur le Client ID, `autocomplete="current-password"` sur le secret ; la clé INSEE reste en `autocomplete="off"` ;
+- **préremplissage par cookie scellé** : après chaque autorisation, les clés saisies sont chiffrées (usage `cookie`, 5.3) dans un cookie `HttpOnly; SameSite=Lax; Secure`, limité au chemin `/authorize` ; cookie de session par défaut, 90 jours si la case « Mémoriser mes clés sur ce navigateur » est cochée ; effacé si aucune clé n'est saisie ; à la réouverture, les champs sont préremplis et les clés déjà enregistrées affichées masquées (4 derniers caractères). **Sans cookie**, la page avertit explicitement que le serveur ne conserve pas les identifiants et qu'il faut ressaisir ceux à garder ;
+- les modules demandés par Claude (portée de la demande d'autorisation) sont signalés ;
 - trois boutons : **Autoriser**, **Tester les identifiants**, **Refuser** (`access_denied`) ;
 - rappel des modules disponibles sans identifiant ;
 - échappement systématique de toute valeur réinjectée (`esc`) ;
-- `noindex`, gabarit responsive, thème clair et sombre (`prefers-color-scheme`) ;
+- `noindex`, gabarit responsive, thème clair et sombre (`prefers-color-scheme`), charte graphique du contributeur avec logo et polices servis localement (`public/`, route `/static`) : aucun appel à un service tiers depuis les pages ;
 - page d'accueil `/` : URL `/mcp` à saisir dans Claude et procédure d'ajout du connecteur.
 
 ### 5.6 Test réel des identifiants
 
-`src/remote/check.ts` : une requête réelle par module avant d'émettre le code (point de contrôle léger : `/informations` Sirene, `/consult/ping` Légifrance, `/healthcheck` Judilibre, jeton PISTE forcé). Si un test échoue, l'autorisation est refusée et la page réaffiche les champs avec le résultat par module. Le 403 est traduit en procédure (« application non souscrite ou CGU non acceptées »). C'est la seule façon de distinguer « identifiants chargés » et « accès effectif » (2.4).
+`src/remote/check.ts` : une requête réelle par module avant d'émettre le code (`/informations` Sirene ; jeton PISTE forcé ; appel minimal `/list/code` Légifrance ; `/healthcheck` Judilibre). Chaque résultat a trois niveaux :
+
+| Niveau | Cause | Effet |
+| --- | --- | --- |
+| `ok` | réponse valide | « Clé acceptée » / « Accès confirmé » |
+| `error` | **identifiants refusés** : HTTP 401, 403, ou `invalid_client` | bloque l'autorisation ; le 403 est traduit en procédure (« application non souscrite ou CGU non acceptées ») |
+| `warn` | panne ou lenteur du service (5xx, délai) | avertissement « Indisponible » : l'utilisateur peut autoriser, les outils fonctionneront quand le service répondra |
+
+Règle à reprendre : **seule une erreur d'identifiants bloque**. Bloquer sur toute erreur a empêché toute connexion le jour où le point de test de Légifrance renvoyait 500 (anomalie A3, piège 21). Préférer un appel réel minimal à un point de test dédié (`ping`), qui peut être en panne alors que l'API fonctionne.
+
+Le même module sert à la commande locale `<nom>-config tester` (4.2). C'est la seule façon de distinguer « identifiants chargés » et « accès effectif » (2.4).
 
 ### 5.7 Durcissement
 
 | Mesure | Mise en œuvre | Raison |
 | --- | --- | --- |
 | Limitation de débit OAuth | 30 req/min **par IP** sur `/register`, `/authorize` et `/token` (`RATE_LIMIT_OAUTH`) | empêcher l'usage de la page comme banc d'essai de clés |
-| Limitation de débit MCP | 120 req/min **par jeton** sur `/mcp` (`RATE_LIMIT_MCP`), clé = SHA-256 tronqué de l'en-tête `Authorization` | le trafic de Claude vient de quelques IP partagées entre tous ses utilisateurs : une limite par IP bloquerait tout le monde |
+| Limitation de débit MCP | 120 req/min **par jeton** sur `/mcp` (`RATE_LIMIT_MCP`), clé = SHA-256 tronqué de l'en-tête `Authorization` ; sans jeton (outils libres), 600 req/min par IP (`RATE_LIMIT_MCP_ANON`) | le trafic de Claude vient de quelques IP partagées entre tous ses utilisateurs : une limite par IP basse bloquerait tout le monde |
 | Réponse de limitation | 429 + `Retry-After: 60` | comportement attendu par les clients |
 | Contrôle `Origin` | `originValidation([hôte public])` sur `POST /authorize` | refuser un formulaire soumis depuis un autre site |
 | DNS rebinding | `hostHeaderValidation([hôte public, localhost, 127.0.0.1])`, appliqué après la route `/health` | refuser un en-tête `Host` inattendu |
@@ -461,6 +529,35 @@ Chaîne complète : `/register` scelle le client → `GET /authorize` scelle l'�
 
 Point à vérifier lors du déploiement : `app.set("trust proxy", true)` fait confiance à tout `X-Forwarded-For` ; derrière un hébergeur, restreindre au nombre de mandataires connus, sinon la limite par IP des pages OAuth est contournable.
 
+### 5.8 Connexion à la demande
+
+Source : documentation Claude sur l'authentification des connecteurs (« lazy authentication », « step-up »), citée en tête de `src/remote/gate.ts`. Objectif : utiliser les outils libres sans aucune connexion, et ne demander des identifiants qu'au moment où un outil protégé en a besoin.
+
+Chaîne de traitement de `/mcp` (`src/remote/main.ts`) :
+
+```ts
+const optionalAuth = (req, res, next) => (req.headers.authorization ? requireAuth(req, res, next) : next());
+app.all("/mcp", mcpLimit, optionalAuth, lazyAuthGate(prmUrl, REAUTH_WINDOW_S), (req, res) => void nodeHandler(req, res, req.body));
+```
+
+| Situation | Réponse | Effet dans Claude |
+| --- | --- | --- |
+| Sans jeton : `initialize`, `tools/list`, outil libre | traitement normal | tous les outils listés ; outils libres utilisables sans connexion |
+| Jeton présent mais invalide ou expiré | 401 (`requireBearerAuth`) | rafraîchissement du jeton |
+| Outil protégé appelé **sans jeton** | 401, `WWW-Authenticate: Bearer error="invalid_token", resource_metadata="…", scope="sirene offline_access"` | carte « Connect » dans la conversation, page de connexion, puis **appel rejoué** |
+| Outil protégé appelé avec un jeton **sans les identifiants du module** | 403, `error="insufficient_scope"`, même `scope` | nouvelle autorisation (step-up), puis appel rejoué |
+| `apis_publiques_identifiants` appelé | 403 `insufficient_scope` sur toutes les portées, sauf si le jeton a moins de `REAUTH_WINDOW_S` secondes (120 par défaut) | page de connexion rouverte sans déconnexion ; l'appel rejoué juste après passe et renvoie l'état des modules |
+
+Règles de mise en œuvre :
+
+- le contrôle se fait **avant le SDK**, sur le corps JSON-RPC (`method === "tools/call"`, lots compris) : un résultat d'outil `isError` ne déclencherait aucune connexion ;
+- la correspondance outil → portée se fait par préfixe (`sirene_*` → `sirene`, `legifrance_*` et `judilibre_*` → `piste`) ; la portée du jeton est calculée à l'autorisation d'après les identifiants réellement saisis (`grantedScopes`) ;
+- le `scope` de l'en-tête ajoute `offline_access` pour que la nouvelle autorisation conserve le rafraîchissement ;
+- les textes d'en-tête sont en ASCII (pas d'accents) : l'UTF-8 n'est pas garanti dans les en-têtes HTTP ;
+- la fenêtre « jeton récent » (`iat` dans le jeton) évite une boucle : sans elle, l'appel rejoué de `apis_publiques_identifiants` redemanderait une autorisation à chaque fois.
+
+Organisations Team / Enterprise : tout outil ajouté après le réglage des permissions par l'administrateur n'a pas de permission tant qu'il n'est pas réglé (anomalie A2, piège 22). Le signaler dans le journal des versions à chaque ajout d'outil.
+
 ---
 
 ## 6. Déploiement
@@ -470,7 +567,7 @@ Point à vérifier lors du déploiement : `app.set("trust proxy", true)` fait co
 `Dockerfile`, deux étapes sur `node:22-alpine` :
 
 1. construction : `npm ci`, `npx tsc` ;
-2. exécution : `npm ci --omit=dev`, puis **suppression de npm et npx** de l'image finale (inutiles à l'exécution, source fréquente d'alertes de vulnérabilité), copie de `dist/`, `USER node`, `EXPOSE 8080`, `HEALTHCHECK` sur `/health`, `CMD ["node", "dist/remote/main.js"]`.
+2. exécution : `npm ci --omit=dev`, puis **suppression de npm et npx** de l'image finale (inutiles à l'exécution, source fréquente d'alertes de vulnérabilité), copie de `dist/` et de `public/` (logo, polices), `USER node`, `EXPOSE 8080`, `HEALTHCHECK` sur `/health`, `CMD ["node", "dist/remote/main.js"]`.
 
 `.dockerignore` exclut `node_modules`, `dist`, `mcpb`, `.git`, `*.mcpb`.
 
@@ -516,7 +613,7 @@ La première étape vérifie la présence des quatre secrets (échec explicite e
 | 5 | Poussée | `docker push` |
 | 6 | Espace de conteneurs | créé s'il n'existe pas ; attente de l'état `ready` (5 min maximum) |
 | 7 | Conteneur | inventaire des conteneurs de l'espace ; à la création : `min-scale=1 max-scale=1` (une instance permanente, cf. 5.4), `memory-limit-bytes=0.256GB`, `mvcpu-limit=140`, port 8080, `https-connections-only`, `enable-default-public-endpoint=true`, sonde complète (`liveness-probe.http.path=/health`, `failure-threshold=3`, `interval=30s`, `timeout=5s`), et **`SERVER_SECRET` généré dans le workflow, masqué, transmis comme variable secrète Scaleway**, jamais stocké dans GitHub ; arrêt si la création échoue ; **attente de sortie des états transitoires** (`creating`, `pending`, `updating`, `deleting`) ; lecture de l'adresse dans `public_endpoint` ; puis, à chaque passage, mise à jour de l'image, de la mémoire, du CPU, de la sonde, de `PUBLIC_URL` et de `GIT_SHA` (le secret existant est conservé) |
-| 8 | Vérification | `/health` doit renvoyer le commit attendu (10 min maximum, redéploiement forcé une fois à 3 min) ; `POST /mcp` sans jeton doit répondre 401 ; `/.well-known/oauth-protected-resource/mcp` doit annoncer `resource = <URL>/mcp` ; en cas d'échec, état, message d'erreur et journal du conteneur (15 dernières minutes) affichés ; résumé de l'exécution avec l'URL à saisir dans Claude |
+| 8 | Vérification | `/health` doit renvoyer le commit attendu (10 min maximum, redéploiement forcé une fois à 3 min) ; un appel `tools/call` d'un outil protégé sans jeton doit répondre 401 (connexion à la demande, 5.8 : un simple `POST /mcp` sans jeton n'est plus refusé) ; `/.well-known/oauth-protected-resource/mcp` doit annoncer `resource = <URL>/mcp` ; en cas d'échec, état, message d'erreur et journal du conteneur (15 dernières minutes) affichés ; résumé de l'exécution avec l'URL à saisir dans Claude |
 
 Toutes les étapes s'exécutent avec `bash -eo pipefail` : une commande `scw` en échec dans un tube arrête l'étape.
 
@@ -531,7 +628,7 @@ Choix à retenir pour un autre serveur :
 - **vérification par commit** (`GIT_SHA` dans `/health`) plutôt que par simple disponibilité : détecte un conteneur resté sur l'ancienne image ;
 - **contrôle de la découverte OAuth** après déploiement, puisque `PUBLIC_URL` conditionne `issuer` et `resource`.
 
-Domaine personnalisé : enregistrement DNS CNAME vers le domaine Scaleway, ajout dans la console, attente de l'état `ready`, renseignement de la variable `PUBLIC_URL`, relance du workflow. Changer d'URL publique invalide les connexions existantes (la ressource est inscrite dans les jetons) : chaque utilisateur se reconnecte.
+Domaine personnalisé : créer chez le registraire un enregistrement DNS CNAME du sous-domaine vers l'adresse Scaleway du conteneur, renseigner la variable `PUBLIC_URL`, relancer le workflow. Le workflow **rattache lui-même le domaine** : il vérifie le CNAME (`dig` sur un résolveur public ; à défaut, erreur indiquant l'enregistrement exact à créer), crée le domaine sur le conteneur s'il n'existe pas, puis attend l'état `ready` du certificat TLS (10 minutes maximum). Changer d'URL publique invalide les connexions existantes (la ressource est inscrite dans les jetons) : chaque utilisateur se reconnecte.
 
 Points de vigilance : l'image Trivy (`aquasec/trivy:latest`) et l'action (`scaleway/action-scw@v0`) ne sont pas épinglées sur une version exacte ; les épingler (version ou SHA) pour un déploiement reproductible.
 
@@ -548,6 +645,7 @@ Restent hors workflow : retour arrière (relancer le workflow sur un commit ant�
 - démarre le serveur compilé en stdio avec le client MCP officiel, comme Claude ;
 - vérifie la présence des outils attendus, puis appelle chaque outil avec une assertion sur le contenu (`/BOI-/`, `/"siren"/`…) ;
 - enchaîne les appels comme le ferait le modèle (identifiant tiré d'une recherche, puis lecture du document) ;
+- reste anonyme (1.6) : recherche d'entreprises par critères (code NAF, département), et le SIREN testé sur Sirene est tiré de ce résultat, jamais écrit en dur ;
 - teste les modules à clé seulement si les variables sont présentes, sinon « ignoré » ;
 - vérifie qu'une entrée invalide (`par_page: 99`) revient en `isError` ;
 - code de sortie 1 au moindre échec.
@@ -560,14 +658,20 @@ Appel unitaire pour le débogage : `npx tsx scripts/call.ts <outil> '<json>'`.
 
 `scripts/remote-e2e.ts`, `npm run e2e:remote` contre un serveur lancé avec `PUBLIC_URL=http://localhost:8080` :
 
-1. découverte : 401 sur `/mcp`, lecture de `resource_metadata`, PRM, métadonnées AS (S256, CIMD annoncé) ;
+1. connexion à la demande : sans jeton, 22 outils listés et outil libre utilisable ; outil protégé sans jeton → 401 avec `scope` du module ; lecture de `resource_metadata`, PRM, métadonnées AS (S256, CIMD annoncé) ;
 2. DCR : 201 ;
-3. autorisation avec un port de boucle locale différent de celui déclaré (accepté) ; clé invalide refusée sur la page ; code obtenu, `state` restitué ;
+3. autorisation avec un port de boucle locale différent de celui déclaré (accepté) ; avertissement de perte des clés présent sur la page (pas de cookie) ; clé invalide refusée ; code obtenu, `state` restitué ;
 4. jeton : mauvais `code_verifier` refusé, échange valide, **rejeu du code refusé** ;
-5. appel MCP authentifié : outils libres présents, outils à clé absents, appel réel réussi ;
+5. appel MCP authentifié avec un jeton sans clé INSEE : 22 outils listés, appel réel réussi ; outil Sirene → 403 `insufficient_scope` ; `apis_publiques_identifiants` avec jeton récent → accepté ;
 6. rafraîchissement : nouveau jeton de rafraîchissement différent du précédent.
 
-Ce script rejoue le parcours de Claude sans dépendre de claude.ai ; il ne remplace pas la recette réelle (parcours CIMD de Claude).
+Ce script rejoue le parcours de Claude sans dépendre de claude.ai ; il ne remplace pas la recette réelle (parcours CIMD de Claude, carte « Connect »).
+
+Tests unitaires du connecteur local, sans trousseau ni fichier réels :
+
+- `scripts/test-keychain.ts` : priorité environnement / trousseau, écriture et suppression, avec un trousseau simulé ;
+- `scripts/test-register.ts` : inscription dans une configuration Claude Desktop temporaire (autres serveurs et réglages conservés, sauvegarde `.bak`, aucune clé écrite, retrait), chemins par plateforme dont `XDG_CONFIG_HOME` vide ;
+- installeur : essai isolé `HOME=$(mktemp -d) sh install.sh` (4.1).
 
 ### 7.3 Recette avec identifiants réels
 
@@ -578,6 +682,8 @@ Modèle : `docs/RECETTE_LEGIFRANCE_JUDILIBRE.md`. Structure :
 - tableau : n°, point testé, outil, paramètres, résultat observé, statut ;
 - constats (dont corrections de libellés à reporter) ;
 - **limites de la recette** : ce qui n'a pas été testé.
+
+Second modèle, pour le connecteur distant et l'installeur : `docs/RECETTE_CONNECTEUR_DISTANT.md`. Il ajoute un tableau d'**anomalies** (constat, cause, traitement, statut : corrigé, à retester, action administrateur) et des cas par plateforme pour l'installeur (macOS, Windows, Linux). Un cas « à retester après correctif » reste ouvert tant qu'il n'a pas été rejoué dans Claude.
 
 Les résultats attendus du guide utilisateur (« Vérifier l'installation ») servent de tests de non-régression manuels. Vérifier qu'un paramètre est réellement appliqué, pas seulement accepté (ex. comparer l'ordre `PERTINENCE` et `DATE_DESC`). Reporter la synthèse dans `docs/SOURCES.md`.
 
@@ -627,6 +733,14 @@ Pour `/authorize`, construire l'URL comme dans `scripts/remote-e2e.ts` (client D
 | 18 | API Scaleway : sonde de santé | Le chemin seul ne suffit pas : `failure-threshold` (3 à 50), `interval` et `timeout` sont exigés | Sonde complète à la création et à chaque mise à jour | écart 8 ; idem |
 | 19 | API Scaleway : état `creating` | Une mise à jour juste après la création échoue | Attente de sortie des états transitoires avant mise à jour | écart 9 ; idem |
 | 20 | API Containers v1 : adresse publique | L'adresse n'est plus dans `domain_name` mais dans `public_endpoint` (URL complète) ; le point d'accès public par défaut peut être désactivé | Lecture de `public_endpoint`, `enable-default-public-endpoint=true` | écart 10 ; idem |
+| 21 | Point de test Légifrance | `/consult/ping` renvoie 500 alors que l'API fonctionne ; la page de connexion, qui bloquait sur toute erreur, empêchait d'autoriser | Test par un appel réel minimal (`/list/code`) ; seule une erreur d'identifiants bloque, une panne est un avertissement | `src/remote/check.ts` ; `docs/RECETTE_CONNECTEUR_DISTANT.md` (A3) |
+| 22 | Nouvel outil dans une organisation | Un outil ajouté après le réglage des permissions par outil n'a pas de permission tant que l'administrateur ne l'a pas réglée | Signaler chaque nouvel outil dans le journal des versions ; tous les outils toujours listés pour que le réglage soit possible | `docs/CHANGELOG.md` (0.3.0) ; A2 |
+| 23 | `XDG_CONFIG_HOME` vide | Une variable définie mais vide n'est pas « absente » pour `??` : le chemin calculé devient relatif | Utiliser `||` | `src/register-claude.ts` ; `scripts/test-register.ts` |
+| 24 | `install.ps1` et accents | Sans BOM UTF-8, Windows PowerShell 5.1 lit les accents de travers | Fichier en UTF-8 avec BOM, contrôlé par `build_cli_bundle.sh` | `install/install.ps1` ; `packaging/build_cli_bundle.sh` |
+| 25 | Guillemets et `claude mcp add-json` sous Windows PowerShell 5 | PowerShell 5 retire les guillemets des arguments passés aux exécutables : le JSON arrive invalide | Guillemets échappés (`\"`) si la version est inférieure à 7 | `install/install.ps1` |
+| 26 | Trousseau sous Linux | Le repli `keyutils` de `@napi-rs/keyring` est en mémoire et perdu au redémarrage | Exiger Secret Service ; `keyutils` réservé aux tests | `src/keychain.ts` |
+| 27 | Bundle `.mcpb` et installeur ensemble | Outils en double dans Claude Desktop | Désactiver l'extension `.mcpb` après l'installeur (message de fin de script) | `install/install.sh` ; `README.md` |
+| 28 | Connexion à la demande et résultat `isError` | Une erreur renvoyée par l'outil ne déclenche aucune connexion dans Claude | Contrôle avant le SDK, réponse HTTP 401 / 403 avec `WWW-Authenticate` | `src/remote/gate.ts` |
 
 ---
 
@@ -648,7 +762,7 @@ Pour `/authorize`, construire l'URL comme dans `scripts/remote-e2e.ts` (client D
 - [ ] `http.ts` repris tel quel (délais, tentatives, messages) ; messages 401/403/429 adaptés aux portails de l'API.
 - [ ] `format.ts` repris (prune, HTML → texte, fenêtres, `readOnly`).
 - [ ] Authentification du fournisseur isolée (gabarit `piste.ts` si client credentials).
-- [ ] `createServer(creds)` ; modules conditionnels ; outil de statut.
+- [ ] `createServer(creds, { allModules })` : modules conditionnels en local, tous les outils listés en distant ; outil de statut.
 - [ ] Instructions du serveur : citation des sources, interdiction de compléter une référence.
 
 ### Outils
@@ -662,13 +776,18 @@ Pour `/authorize`, construire l'URL comme dans `scripts/remote-e2e.ts` (client D
 
 - [ ] `npm run build && npm run smoke` vert, avec et sans identifiants ; jeux de test sans entreprise ni personne nommée (1.6).
 - [ ] `mcpb/manifest.json` : `user_config` facultatifs, secrets `sensitive`, liste `tools` à jour ; `npm run pack:mcpb` valide.
-- [ ] Bundle installé et testé dans Claude Desktop.
+- [ ] Trousseau (`keychain.ts`, dépendance facultative, repli sur l'environnement) et commande `<nom>-config` (`definir`, `afficher`, `tester`, `supprimer`).
+- [ ] Installeur (`install.sh`, `install.ps1` avec BOM, `build_cli_bundle.sh`) : Node privé vérifié par SHA-256, déclaration dans Claude Desktop et Claude Code sans clé ; essai isolé avec `HOME` vide ; `test-register.ts` et `test-keychain.ts` verts.
+- [ ] Installation testée sur chaque plateforme visée (macOS, Windows, Linux avec Secret Service).
+- [ ] Bundle `.mcpb` (dépannage) installé et testé dans Claude Desktop.
 - [ ] `README.md` (installation, identifiants, variables), `docs/GUIDE_UTILISATEUR.md` (procédure d'obtention des clés, tests attendus, dépannage).
 
 ### Distant
 
 - [ ] `src/remote/` repris ; libellés, champs de la page de connexion et `check.ts` adaptés aux identifiants de la nouvelle API.
 - [ ] Contexte HKDF (`info`) et nom de ressource propres au nouveau serveur.
+- [ ] Connexion à la demande (`gate.ts`) : portées par module, 401 sans jeton, 403 `insufficient_scope`, outil de modification des identifiants avec fenêtre « jeton récent ».
+- [ ] Page de connexion : seules les erreurs d'identifiants bloquent ; préremplissage par cookie scellé ou avertissement ; `autocomplete` adapté au gestionnaire de mots de passe.
 - [ ] `npm run e2e:remote` vert.
 - [ ] Pages contrôlées visuellement (clair / sombre, mobile / bureau).
 - [ ] `trust proxy` ajusté à l'hébergeur ; une seule instance ; `/health` avant le contrôle `Host`.
@@ -676,17 +795,17 @@ Pour `/authorize`, construire l'URL comme dans `scripts/remote-e2e.ts` (client D
 ### Publication
 
 - [ ] Versions synchronisées (`package.json`, manifest, `VERSION`, User-Agent) ; `docs/CHANGELOG.md` complété.
-- [ ] Tag `vX.Y.Z` poussé ; release vérifiée (`.mcpb` + `.sha256`).
+- [ ] Tag `vX.Y.Z` poussé ; release vérifiée (`.mcpb`, `-cli.zip` et leurs `.sha256`).
 - [ ] Secrets et variable de déploiement créés (6.2) ; application IAM à droits limités.
 - [ ] Workflow de déploiement vert (pas seulement « ignoré » faute de secrets) : commit vérifié sur `/health`, 401 sur `/mcp`, métadonnées OAuth cohérentes ; e2e contre l'URL publique.
-- [ ] Recette dans claude.ai (ajout du connecteur, connexion, appel d'outil) consignée sur le modèle de 7.3.
+- [ ] Recette dans claude.ai (ajout du connecteur, carte « Connect », changement de clé, organisation Team avec permissions par outil) consignée sur le modèle de `docs/RECETTE_CONNECTEUR_DISTANT.md`.
 - [ ] `docs/ROADMAP.md` : ce qui reste non testé.
 
 ---
 
-## 10. Critique du skill mcp-builder et corrections proposées
+## 10. Critique des skills utilisés et corrections proposées
 
-Le skill `mcp-builder` a servi de point de départ (structure, SDK v2, annotations, `CHARACTER_LIMIT`). Trois de ses recommandations ont été écartées ou complétées.
+Le skill `mcp-builder` a servi de point de départ (structure, SDK v2, annotations, `CHARACTER_LIMIT`). Trois de ses recommandations ont été écartées ou complétées (10.1 à 10.4). Deux autres skills ont été utilisés ponctuellement (10.5, 10.6).
 
 ### 10.1 Double format Markdown / JSON
 
@@ -712,9 +831,9 @@ Le skill `mcp-builder` a servi de point de départ (structure, SDK v2, annotatio
 
 ### 10.3 Absence de section MCPB
 
-**Constat** : le skill cite MCPB comme argument en faveur de TypeScript mais ne décrit ni le manifest, ni `user_config`, ni la construction du bundle. Or c'est le mode d'installation le plus simple pour un utilisateur de Claude Desktop.
+**Constat** : le skill cite MCPB comme argument en faveur de TypeScript mais ne décrit ni le manifest, ni `user_config`, ni la construction du bundle. C'est pourtant l'installation la plus rapide pour Claude Desktop seul ; dans ce projet, il est devenu une solution de dépannage derrière l'installeur (4.1), parce qu'il ne partage pas les identifiants avec Claude Code.
 
-**Correction proposée au skill** : ajouter une section reprenant 4.1 : manifest 0.3, `user_config` facultatifs et `sensitive`, valeurs `${user_config.x}` vides ou non substituées à traiter comme absentes, bundle esbuild en un seul fichier avec bannière `createRequire`, `mcpb validate` avant `mcpb pack`, workflow de release.
+**Correction proposée au skill** : ajouter une section reprenant 4.3 : manifest 0.3, `user_config` facultatifs et `sensitive`, valeurs `${user_config.x}` vides ou non substituées à traiter comme absentes, bundle esbuild en un seul fichier avec bannière `createRequire`, `mcpb validate` avant `mcpb pack`, workflow de release.
 
 ### 10.4 Compléments utiles
 
@@ -723,4 +842,18 @@ Le skill `mcp-builder` a servi de point de départ (structure, SDK v2, annotatio
 - modules conditionnels selon les identifiants et outil de statut (2.2, 2.4) ;
 - factory `createServer(creds)` partagée stdio / HTTP, identifiants jamais lus depuis l'environnement dans un outil ;
 - serveur d'autorisation conforme aux connecteurs Claude (section 5), y compris la limitation de débit par jeton (IP partagées) ;
+- connexion à la demande et permissions par outil des organisations (5.8, 2.2) ;
+- identifiants locaux dans le trousseau du système plutôt qu'en variables d'environnement (4.2) ;
 - registre des sources et des écarts (1.4).
+
+### 10.5 Skill `app-command-simple`
+
+**Constat** : le skill produit un installeur sans prérequis (scripts `install.sh` et `install.ps1`, déclaration dans Claude Desktop et Claude Code) mais seulement pour un outil Python installé avec uv. Pour ce serveur Node.js, la démarche a été transposée à la main : Node.js privé téléchargé et vérifié à la place d'uv, `npm ci --omit=dev` à la place de l'environnement isolé, lanceurs dans `~/.local/bin` ou `%LOCALAPPDATA%\<nom>\bin`.
+
+**Correction proposée au skill** : ajouter une variante Node.js reprenant 4.1 (version de Node fixée, contrôle `SHASUMS256.txt`, bascule `app.new` → `app`, même commande déclarée dans les deux clients, `install.ps1` en UTF-8 avec BOM, guillemets de `claude mcp add-json` sous PowerShell 5, essai isolé avec `HOME` vide, `XDG_CONFIG_HOME` vide traité comme absent) et une étape trousseau (4.2).
+
+### 10.6 Skill `offre-site-seo-geo-aeo`
+
+**Constat du projet** : utilisé pour la page d'accueil du serveur distant, le skill est dimensionné pour un site complet (arborescence, pages multiples, données structurées, offre de service). Pour une page unique d'installation, l'essentiel du parcours est sans objet.
+
+**Correction proposée au skill** : prévoir un mode « page unique » limité au titre, à la description, aux balises d'indexation (`noindex` le cas échéant), aux données structurées minimales et à la lisibilité par les assistants.
