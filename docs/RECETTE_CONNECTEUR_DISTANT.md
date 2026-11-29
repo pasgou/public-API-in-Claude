@@ -22,3 +22,13 @@ Environnement : `https://mcp-api-publique.khetys.com/mcp`, connecteur personnali
 | A1 | En ajoutant les identifiants PISTE, la clé INSEE déjà enregistrée disparaît, sans avertissement | Le serveur ne stocke rien et la page rouverte par Claude ne reçoit pas l'ancien jeton : elle ne connaît pas les clés précédentes | Après chaque autorisation, les clés restent chiffrées dans un cookie du navigateur jusqu'à sa fermeture (90 jours avec « Mémoriser ») et préremplissent la page, avec les clés déjà enregistrées affichées masquées (4 derniers caractères). Sans cookie, avertissement explicite : ressaisir les clés à conserver | Corrigé, à retester (cas 5) |
 | A2 | L'outil `apis_publiques_identifiants`, ajouté après le réglage des restrictions, n'a pas de permission dans l'organisation | Un outil nouveau doit être autorisé par l'administrateur | Administrateur : régler la permission de `apis_publiques_identifiants` dans « Restrictions d'autorisation des outils ». À refaire à chaque ajout d'outil (signalé dans le journal des versions) | Action administrateur |
 | A3 | Page de connexion bloquée : « Légifrance : erreur HTTP 500 », impossible d'autoriser | Le point de test `/consult/ping` de Légifrance renvoie 500 alors que l'API fonctionne ; la page bloquait sur toute erreur | Test par un appel réel (`/list/code`) ; seule une erreur d'identifiants bloque, une panne d'API est un avertissement | Corrigé (29/11/2026) |
+
+## Connecteur local (installeur v0.3.2)
+
+| # | Cas | Attendu | Statut |
+|---|---|---|---|
+| L1 | Installation sur macOS par `sh install.sh`, sans Node.js préinstallé | Node.js privé téléchargé et vérifié, serveur déclaré dans Claude Desktop et Claude Code | OK (29/11/2026, Mac) |
+| L2 | `api-publiques-fr-config` puis `afficher` | Clés enregistrées dans le trousseau macOS, affichées « (trousseau) » | OK (29/11/2026, Mac) |
+| L3 | Claude Desktop et Claude Code utilisent les clés du trousseau | Modules Sirene, Légifrance, Judilibre actifs dans les deux, une seule saisie | OK (29/11/2026, Mac) |
+| L4 | Installation sur Windows (`install.ps1`, Windows PowerShell 5.1) | Même résultat qu'en L1 à L3 | À tester |
+| L5 | Installation sur Linux avec Secret Service | Même résultat | Testé en conteneur sans trousseau (installation et Claude Code « Connected ») ; trousseau réel à tester |
