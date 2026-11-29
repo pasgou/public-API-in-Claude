@@ -1,5 +1,10 @@
 # Journal des versions
 
+## 0.3.2 – 29/11/2026
+
+- Installeur local sans prérequis (`api-publiques-fr-<version>-cli.zip` : `install.sh` macOS/Linux, `install.ps1` Windows) : copie privée de Node.js vérifiée, serveur déclaré dans Claude Desktop et Claude Code, identifiants communs dans le trousseau du système (`api-publiques-fr-config`). `install.ps1` reste à essayer sur un vrai Windows.
+- Le bundle `.mcpb` devient une solution de dépannage pour Claude Desktop seul.
+
 ## 0.3.1 – 29/11/2026
 
 - Connecteur local : clés dans le trousseau du système (Keychain, gestionnaire d'identifiants Windows, Secret Service), commande `api-publiques-fr-config` (définir, afficher, tester, supprimer). Plus aucune clé en clair dans la configuration de Claude Code. Variables d'environnement prioritaires.

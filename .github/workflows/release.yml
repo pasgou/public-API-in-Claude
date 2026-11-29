@@ -44,6 +44,7 @@ jobs:
           npm ci
           npm run build
           npm run pack:mcpb
+          if [ -f packaging/build_cli_bundle.sh ]; then npm run pack:cli; fi
 
       - name: Préparer la release
         id: prep
@@ -54,6 +55,8 @@ jobs:
           FILE="dist/api-publiques-fr-$V.mcpb"
           test -f "$FILE"
           sha256sum "$FILE" | sed 's#dist/##' > "$FILE.sha256"
+          CLI="dist/api-publiques-fr-$V-cli.zip"
+          if [ -f "$CLI" ]; then sha256sum "$CLI" | sed 's#dist/##' > "$CLI.sha256"; fi
           # Notes : section de la version dans le journal du commit de lancement (présent même pour une ancienne cible).
           git show "${{ github.sha }}:docs/CHANGELOG.md" \
             | awk -v v="## $V" 'index($0,v)==1{f=1;next} /^## /{f=0} f' > notes.md
@@ -72,8 +75,8 @@ jobs:
             gh release delete "v$V" --cleanup-tag --yes
           fi
           if gh release view "v$V" >/dev/null 2>&1; then
-            gh release upload "v$V" dist/api-publiques-fr-$V.mcpb* --clobber
+            gh release upload "v$V" dist/api-publiques-fr-$V.mcpb* $(ls dist/api-publiques-fr-$V-cli.zip* 2>/dev/null) --clobber
           else
-            gh release create "v$V" dist/api-publiques-fr-$V.mcpb* \
+            gh release create "v$V" dist/api-publiques-fr-$V.mcpb* $(ls dist/api-publiques-fr-$V-cli.zip* 2>/dev/null) \
               --target "${{ steps.prep.outputs.sha }}" --title "v$V" --notes-file notes.md $LATEST
           fi

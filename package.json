@@ -1,11 +1,12 @@
 {
   "name": "api-publiques-fr-mcp-server",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Serveur MCP donnant à Claude l'accès aux API publiques françaises : Recherche d'entreprises, Sirene (INSEE), Légifrance et Judilibre (PISTE), BOFiP-Impôts, data.gouv.fr.",
   "type": "module",
   "bin": {
     "api-publiques-fr-mcp-server": "dist/index.js",
-    "api-publiques-fr-config": "dist/cli-config.js"
+    "api-publiques-fr-config": "dist/cli-config.js",
+    "api-publiques-fr-register-claude": "dist/register-claude.js"
   },
   "files": [
     "dist"
@@ -18,7 +19,8 @@
     "pack:mcpb": "bash scripts/build-mcpb.sh",
     "start:remote": "node dist/remote/main.js",
     "e2e:remote": "tsx scripts/remote-e2e.ts",
-    "config": "node dist/cli-config.js"
+    "config": "node dist/cli-config.js",
+    "pack:cli": "bash packaging/build_cli_bundle.sh"
   },
   "engines": {
     "node": ">=20.3"
