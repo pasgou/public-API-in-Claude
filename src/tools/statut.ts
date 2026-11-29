@@ -54,3 +54,25 @@ export function registerStatut(server: McpServer, c: Credentials) {
     }),
   );
 }
+
+/**
+ * Version distante : ajout, changement ou retrait des clés sans déconnecter le connecteur.
+ * La porte d'accès (src/remote/gate.ts) répond à cet appel par une demande de nouvelle autorisation ;
+ * Claude rouvre la page de connexion puis rejoue l'appel, qui renvoie alors l'état des modules.
+ */
+export function registerIdentifiants(server: McpServer, c: Credentials) {
+  server.registerTool(
+    "apis_publiques_identifiants",
+    {
+      title: "Ajouter ou modifier les identifiants (INSEE, PISTE)",
+      description:
+        "Rouvre la page de connexion du connecteur pour ajouter, changer ou retirer la clé INSEE (Sirene) ou les identifiants PISTE (Légifrance, Judilibre), sans déconnecter le connecteur. " +
+        "À appeler quand l'utilisateur veut modifier ses identifiants, ou quand un outil signale une clé refusée. Renvoie ensuite l'état des modules.",
+      inputSchema: z.strictObject({}),
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    },
+    async () => ({
+      content: [{ type: "text", text: JSON.stringify({ message: "Identifiants à jour.", modules: modules(c) }) }],
+    }),
+  );
+}

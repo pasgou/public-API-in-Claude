@@ -6,7 +6,7 @@ import { registerEntreprises } from "./tools/entreprises.js";
 import { registerJudilibre } from "./tools/judilibre.js";
 import { registerLegifrance } from "./tools/legifrance.js";
 import { registerSirene } from "./tools/sirene.js";
-import { registerStatut } from "./tools/statut.js";
+import { registerIdentifiants, registerStatut } from "./tools/statut.js";
 
 export const VERSION = "0.2.1";
 
@@ -26,6 +26,7 @@ export function createServer(creds: Credentials, opts: { allModules?: boolean } 
     },
   );
   registerStatut(server, creds);
+  if (opts.allModules) registerIdentifiants(server, creds);
   registerEntreprises(server);
   registerBofip(server);
   registerDatagouv(server);

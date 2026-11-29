@@ -18,7 +18,7 @@ function httpErrorMessage(service: string, status: number, detail?: string): str
     case 400:
       return `${service} : requête invalide (HTTP 400). Vérifier les paramètres.${d}`;
     case 401:
-      return `${service} : authentification refusée (HTTP 401). Vérifier la clé ou les identifiants configurés.${d}`;
+      return `${service} : authentification refusée (HTTP 401). Vérifier la clé ou les identifiants configurés (connecteur distant : outil apis_publiques_identifiants).${d}`;
     case 403:
       return `${service} : accès refusé (HTTP 403). L'application n'est probablement pas abonnée à cette API sur le portail, ou les CGU n'ont pas été acceptées.${d}`;
     case 404:

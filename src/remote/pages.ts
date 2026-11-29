@@ -62,27 +62,34 @@ export function homePage(mcpUrl: string) {
 <div class="card"><h2 style="margin-top:0">Ajouter le connecteur dans Claude</h2>
 <ol><li>Claude (web ou Desktop) → <b>Paramètres → Connecteurs → Ajouter un connecteur personnalisé</b>.</li>
 <li>Nom : <code>API publiques FR</code> ; URL du serveur :<span class="url">${esc(mcpUrl)}</span></li>
-<li>Laisser l'option d'identification proposée par défaut, puis <b>Ajouter</b> et <b>Se connecter</b>.</li>
-<li>La page de connexion de ce serveur s'ouvre : saisir les identifiants souhaités (facultatifs), <b>Tester</b>, puis <b>Autoriser</b>.</li></ol>
+<li>Si Claude propose une connexion « à la demande » (<i>Sign in when needed</i>), la choisir : les outils libres fonctionnent alors sans connexion, et Claude affiche un bouton <b>Connect</b> dans la conversation la première fois qu'un outil Sirene, Légifrance ou Judilibre est demandé. Sinon, garder l'option par défaut et se connecter.</li>
+<li>La page de connexion de ce serveur s'ouvre : saisir les identifiants souhaités (facultatifs), <b>Tester</b>, puis <b>Autoriser</b>. Pour ajouter ou changer une clé plus tard, demander à Claude « modifie mes identifiants API publiques » : la page de connexion se rouvre.</li></ol>
 <p class="hint">Offres Team / Enterprise : l'ajout d'un connecteur personnalisé est réservé à un propriétaire de l'organisation ; chaque membre se connecte ensuite avec ses propres identifiants.</p></div>
 <div class="card"><h2 style="margin-top:0">Modules</h2>${MODULES}
 <p class="hint">Obtenir les identifiants : <a href="https://portail-api.insee.fr/" rel="noopener">portail-api.insee.fr</a> (application « simple », souscription API Sirene, plan Public) ; <a href="https://piste.gouv.fr/" rel="noopener">piste.gouv.fr</a> (application PRODUCTION, CGU Légifrance et JUDILIBRE acceptées avant la souscription).</p></div>`,
   );
 }
 
-export function authorizePage(o: { form: string; client: string; values?: Credentials; checks?: Check[]; error?: string }) {
+export function authorizePage(o: {
+  form: string; client: string; values?: Credentials; checks?: Check[]; error?: string;
+  remember?: boolean; requested?: string[]; prefilled?: boolean;
+}) {
   const v = o.values ?? {};
+  // Claude demande l'union des scopes déclarés : impossible de savoir quel module a déclenché la demande.
+  const demande = o.requested?.length && !o.checks
+    ? `<div class="card"><p style="margin:0">Claude demande à compléter vos identifiants. Renseignez au moins ceux du module dont vous avez besoin ; les autres champs restent facultatifs, et un champ laissé vide retire la clé correspondante.</p></div>`
+    : "";
   const checks = o.checks?.length
     ? `<div class="card"><h2 style="margin-top:0">Résultat du test</h2><table>${o.checks
         .map((c) => `<tr><td>${esc(c.module)}</td><td class="${c.ok ? "ok" : "ko"}">${c.ok ? "OK" : "Échec"}</td><td>${esc(c.message)}</td></tr>`)
         .join("")}</table></div>`
-    : o.values && !o.error
+    : o.values && !o.error && !o.prefilled
       ? `<div class="card"><p style="margin:0">Aucun identifiant saisi : seuls les modules sans identifiant seront disponibles.</p></div>`
       : "";
   return layout(
     "Connexion – API publiques françaises",
     `<h1>Connexion</h1><p class="sub">Demande d'accès de <b>${esc(o.client)}</b> au serveur « API publiques françaises ».</p>
-${o.error ? `<div class="card err">${esc(o.error)}</div>` : ""}${checks}
+${o.error ? `<div class="card err">${esc(o.error)}</div>` : ""}${demande}${checks}
 <div class="card"><h2 style="margin-top:0">Où sont conservées vos clés ?</h2>
 <p style="margin:0 0 8px">Nulle part sur ce serveur. Les clés saisies ci-dessous sont chiffrées (AES-256-GCM) dans les jetons de connexion que ce serveur remet à Claude. Claude conserve ces jetons pour votre seul compte ; seul ce serveur peut les déchiffrer, au moment de chaque appel aux API publiques.</p>
 <p style="margin:0 0 8px">Durée : la connexion se renouvelle automatiquement jusqu'à 90 jours sans utilisation. Pour retirer l'accès : déconnecter le connecteur dans Claude (Paramètres → Connecteurs), ou révoquer la clé sur le portail de l'INSEE ou de PISTE. Pour changer de clés : déconnecter, puis reconnecter.</p>
@@ -97,6 +104,8 @@ ${o.error ? `<div class="card err">${esc(o.error)}</div>` : ""}${checks}
 <div class="row"><input id="psb" name="piste_sandbox" type="checkbox"${v.pisteSandbox ? " checked" : ""}><label for="psb">Identifiants de bac à sable (SANDBOX)</label></div>
 <p class="hint">piste.gouv.fr → application PRODUCTION → Identifiants OAuth. Les CGU de Légifrance et JUDILIBRE doivent être acceptées avant la souscription.</p></div>
 <div class="card"><p style="margin:0"><b>Toujours disponibles, sans identifiant :</b> Annuaire des entreprises, BOFiP-Impôts, data.gouv.fr.</p></div>
+<div class="card"><div class="row" style="margin-top:0"><input id="rem" name="remember" type="checkbox"${o.remember ? " checked" : ""}><label for="rem">Mémoriser mes clés sur ce navigateur</label></div>
+<p class="hint">Elles sont alors conservées chiffrées dans un cookie de ce navigateur (90 jours), pour préremplir ce formulaire la prochaine fois : ajout ou changement de clé sans tout ressaisir. À éviter sur un poste partagé. Décocher puis autoriser efface le cookie.</p></div>
 <div class="actions"><button class="primary" name="action" value="autoriser">Autoriser</button><button name="action" value="tester">Tester les identifiants</button><button class="link" name="action" value="refuser" formnovalidate>Refuser</button></div>
 </form>`,
   );

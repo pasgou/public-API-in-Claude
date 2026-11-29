@@ -206,7 +206,9 @@ jobs:
             sleep 10
           done
           [ -n "$ok" ] || { echo "::error::Le commit $SHA n'est pas en ligne sur $URL/health"; scw -o json container container get "$ID" region="$REGION" | jq '{status, error_message}'; echo "--- Journal du conteneur (15 dernières minutes) ---"; scw container container logs "$ID" time-span=15m entry-count=50 region="$REGION" || true; exit 1; }
-          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$URL/mcp")" = 401
+          # Connexion à la demande : un outil protégé appelé sans jeton doit renvoyer 401 (déclenche la carte « Connect »).
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+            -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"sirene_unite_legale","arguments":{}}}' "$URL/mcp")" = 401
           curl -fsS "$URL/.well-known/oauth-protected-resource/mcp" | jq -e --arg r "$URL/mcp" '.resource == $r' > /dev/null
           {
             echo "### Serveur distant déployé"

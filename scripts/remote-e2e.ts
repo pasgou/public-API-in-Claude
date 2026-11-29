@@ -12,17 +12,32 @@ const BASE = process.env.BASE ?? "http://localhost:8080";
 const REDIRECT = "http://localhost:3118/callback";
 const ok = (m: string) => console.error(`✓ ${m}`);
 
-// 1. Découverte
-const noAuth = await fetch(`${BASE}/mcp`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+// 1. Connexion à la demande : sans jeton, outils libres utilisables ; outil protégé → 401 qui déclenche la connexion
+const anon = new Client({ name: "anon", version: "1" });
+await anon.connect(new StreamableHTTPClientTransport(new URL(`${BASE}/mcp`)));
+const anonTools = (await anon.listTools()).tools.map((t) => t.name);
+assert.equal(anonTools.length, 22, anonTools.join(","));
+const free = await anon.callTool({ name: "bofip_rechercher", arguments: { texte: "crédit d'impôt recherche", limite: 1 } });
+assert.ok(!free.isError, JSON.stringify(free.content));
+await anon.close();
+ok("sans jeton : 22 outils listés, outil libre utilisable");
+const rpc = (name: string, token?: string) =>
+  fetch(`${BASE}/mcp`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: {} } }),
+  });
+const noAuth = await rpc("sirene_unite_legale");
 assert.equal(noAuth.status, 401);
 const www = noAuth.headers.get("www-authenticate") ?? "";
 assert.match(www, /resource_metadata="([^"]+)"/);
+assert.match(www, /scope="[^"]*sirene/);
 const prm = await (await fetch(www.match(/resource_metadata="([^"]+)"/)![1])).json();
 assert.equal(prm.resource, `${BASE}/mcp`);
 const as = await (await fetch(`${prm.authorization_servers[0]}/.well-known/oauth-authorization-server`)).json();
 assert.deepEqual(as.code_challenge_methods_supported, ["S256"]);
 assert.equal(as.client_id_metadata_document_supported, true);
-ok("découverte (401 + PRM + métadonnées AS)");
+ok("outil protégé sans jeton : 401 + WWW-Authenticate (scope sirene), découverte PRM / AS");
 
 // 2. DCR
 const reg = await fetch(as.registration_endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ redirect_uris: [REDIRECT], client_name: "e2e" }) });
@@ -59,18 +74,22 @@ assert.ok(t1.access_token && t1.refresh_token, JSON.stringify(t1));
 assert.equal((await tok({ grant_type: "authorization_code", code, client_id, redirect_uri: redirectUsed, code_verifier: verifier })).status, 400);
 ok("échange du code (PKCE vérifié, rejeu refusé)");
 
-// 5. Appel MCP authentifié
+// 5. Appel MCP authentifié (jeton sans clé INSEE)
 const client = new Client({ name: "e2e", version: "1" });
 await client.connect(new StreamableHTTPClientTransport(new URL(prm.resource), { requestInit: { headers: { Authorization: `Bearer ${t1.access_token}` } } }));
 const names = (await client.listTools()).tools.map((t) => t.name);
-assert.equal(names.length, 21, names.join(","));
-// Sans clé INSEE, l'outil est listé mais renvoie une erreur expliquant comment la saisir.
-const sir = await client.callTool({ name: "sirene_unite_legale", arguments: { siren: "000000000" } });
-assert.ok(sir.isError && JSON.stringify(sir.content).includes("Déconnecter"), JSON.stringify(sir.content));
+assert.equal(names.length, 22, names.join(","));
 const r = await client.callTool({ name: "bofip_rechercher", arguments: { texte: "crédit d'impôt recherche", limite: 1 } });
 assert.ok(!r.isError, JSON.stringify(r.content));
 await client.close();
 ok(`appel MCP authentifié (${names.length} outils)`);
+const step = await rpc("sirene_unite_legale", t1.access_token);
+assert.equal(step.status, 403);
+assert.match(step.headers.get("www-authenticate") ?? "", /error="insufficient_scope"/);
+ok("outil protégé sans clé dans le jeton : 403 insufficient_scope (nouvelle autorisation)");
+const reauth = await rpc("apis_publiques_identifiants", t1.access_token);
+assert.notEqual(reauth.status, 403, "jeton récent : l'appel rejoué doit passer");
+ok("apis_publiques_identifiants avec jeton récent : appel accepté");
 
 // 6. Rafraîchissement
 const t2 = await (await tok({ grant_type: "refresh_token", refresh_token: t1.refresh_token, client_id })).json();
