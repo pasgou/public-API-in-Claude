@@ -11,6 +11,7 @@ import { createHash, randomUUID } from "node:crypto";
 import type { Request, Response } from "express";
 import type { Credentials } from "../config.js";
 import { checkCredentials, type Check } from "./check.js";
+import { grantedScopes, MODULE_SCOPES, type Scope } from "./gate.js";
 import { authorizePage, errorPage } from "./pages.js";
 import { open, seal } from "./seal.js";
 
@@ -126,8 +127,30 @@ export async function authorizeGet(req: Request, res: Response, s: OAuthSettings
   if (!q.code_challenge || q.code_challenge_method !== "S256") return fail("invalid_request", "PKCE S256 obligatoire");
   if (q.resource && !sameResource(q.resource, s.resource)) return fail("invalid_target", `resource attendu : ${s.resource}`);
   const form: FormState = { cid: client.id, ru: q.redirect_uri!, cc: q.code_challenge, st: q.state, sc: q.scope ?? "", rs: s.resource, lb: client.label };
-  res.type("html").send(authorizePage({ form: seal("form", form, TTL.form), client: client.label }));
+  const saved = readKeysCookie(req);
+  res.type("html").send(
+    authorizePage({
+      form: seal("form", form, TTL.form), client: client.label, values: saved?.c, remember: saved?.p ?? false,
+      requested: requestedModules(form.sc), prefilled: Boolean(saved),
+    }),
+  );
 }
+
+// ---------- Mémorisation facultative des clés dans le navigateur (cookie scellé, jamais stocké côté serveur) ----------
+
+const COOKIE = "apf_cles";
+/** p = persistant (case « Mémoriser » cochée, 90 jours) ; sinon cookie de session (jusqu'à la fermeture du navigateur). */
+function readKeysCookie(req: Request): { c: Credentials; p: boolean } | undefined {
+  const raw = (req.headers.cookie ?? "").split(";").map((c) => c.trim()).find((c) => c.startsWith(`${COOKIE}=`));
+  return raw ? open<{ c: Credentials; p: boolean }>("cookie", decodeURIComponent(raw.slice(COOKIE.length + 1))) : undefined;
+}
+function writeKeysCookie(res: Response, c: Credentials | undefined, persistent: boolean, secure: boolean) {
+  const attrs = `Path=/authorize; HttpOnly; SameSite=Lax${secure ? "; Secure" : ""}`;
+  if (!c) return void res.append("Set-Cookie", `${COOKIE}=; Max-Age=0; ${attrs}`);
+  const value = seal("cookie", { c, p: persistent }, persistent ? TTL.refresh : 12 * 3600);
+  res.append("Set-Cookie", `${COOKIE}=${value}; ${persistent ? `Max-Age=${TTL.refresh}; ` : ""}${attrs}`);
+}
+const requestedModules = (scope: string): Scope[] => MODULE_SCOPES.filter((m) => scope.split(" ").includes(m));
 
 const used = new Map<string, number>(); // codes déjà échangés (anti-rejeu, instance unique)
 function markUsed(jti: string, exp: number): boolean {
@@ -154,29 +177,39 @@ export async function authorizePost(req: Request, res: Response, s: OAuthSetting
     pisteClientSecret: field(b.piste_client_secret),
     pisteSandbox: b.piste_sandbox === "on",
   };
+  const remember = b.remember === "on";
   if (Boolean(creds.pisteClientId) !== Boolean(creds.pisteClientSecret)) {
-    return res.type("html").send(authorizePage({ form: String(b.form), client: f.lb, values: creds, error: "PISTE : renseigner le Client ID et le Client Secret, ou aucun des deux." }));
+    return res.type("html").send(authorizePage({ form: String(b.form), client: f.lb, values: creds, remember, requested: requestedModules(f.sc), error: "PISTE : renseigner le Client ID et le Client Secret, ou aucun des deux." }));
   }
   const checks: Check[] = await checkCredentials(creds);
-  const failed = checks.some((c) => !c.ok);
+  // Seuls des identifiants refusés bloquent ; une panne d'API (avertissement) n'empêche pas d'autoriser.
+  const failed = checks.some((c) => c.level === "error");
   if (b.action === "tester" || failed) {
     return res.type("html").send(
       authorizePage({
         form: String(b.form),
         client: f.lb,
         values: creds,
+        remember,
+        requested: requestedModules(f.sc),
         checks,
-        error: failed && b.action !== "tester" ? "Connexion non autorisée : corriger ou vider les champs en erreur." : undefined,
+        error: failed && b.action !== "tester" ? "Identifiants refusés : corriger ou vider les champs en échec, puis autoriser. Les autres modules restent utilisables." : undefined,
       }),
     );
   }
-  const code = seal("code", { c: creds, cid: f.cid, ru: f.ru, cc: f.cc, rs: f.rs, sc: f.sc, jti: randomUUID() }, TTL.code);
+  // Toujours conserver les clés le temps de la session du navigateur (préremplissage lors d'un ajout ou changement de clé) ;
+  // 90 jours si « Mémoriser » est coché. Aucune clé : cookie effacé.
+  writeKeysCookie(res, creds.inseeApiKey || creds.pisteClientId ? creds : undefined, remember, s.issuer.startsWith("https:"));
+  // Portée du jeton = modules effectivement configurés (+ offline_access si demandé).
+  const sc = grantedScopes(creds, f.sc.split(" ").includes("offline_access"));
+  const code = seal("code", { c: creds, cid: f.cid, ru: f.ru, cc: f.cc, rs: f.rs, sc, jti: randomUUID() }, TTL.code);
   redirectWith(res, f.ru, { code, state: f.st, iss: s.issuer });
 }
 
 // ---------- Jetons ----------
 
-type Grant = { c: Credentials; cid: string; rs: string; sc: string };
+/** iat = date de l'autorisation (conservée lors des rafraîchissements). */
+type Grant = { c: Credentials; cid: string; rs: string; sc: string; iat: number };
 
 function issue(res: Response, g: Grant) {
   res.set("Cache-Control", "no-store").json({
@@ -205,14 +238,14 @@ export function token(req: Request, res: Response, s: OAuthSettings) {
     const challenge = createHash("sha256").update(b.code_verifier ?? "").digest("base64url");
     if (!b.code_verifier || challenge !== c.cc) return tokenError(res, "invalid_grant", "code_verifier PKCE invalide");
     if (!markUsed(c.jti, c.exp)) return tokenError(res, "invalid_grant", "Code déjà utilisé");
-    return issue(res, { c: c.c, cid: c.cid, rs: c.rs, sc: c.sc });
+    return issue(res, { c: c.c, cid: c.cid, rs: c.rs, sc: c.sc, iat: Math.floor(Date.now() / 1000) });
   }
 
   if (b.grant_type === "refresh_token") {
     const r = open<Grant>("refresh", b.refresh_token ?? "");
     if (!r) return tokenError(res, "invalid_grant", "Jeton de rafraîchissement invalide ou expiré");
     if (b.client_id && b.client_id !== r.cid) return tokenError(res, "invalid_grant", "Jeton émis pour un autre client");
-    return issue(res, { c: r.c, cid: r.cid, rs: r.rs, sc: r.sc });
+    return issue(res, { c: r.c, cid: r.cid, rs: r.rs, sc: r.sc, iat: r.iat ?? 0 });
   }
 
   return tokenError(res, "unsupported_grant_type", "authorization_code ou refresh_token");

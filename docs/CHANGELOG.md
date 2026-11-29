@@ -1,5 +1,22 @@
 # Journal des versions
 
+## 0.3.2 – 29/11/2026
+
+- Installeur local sans prérequis (`api-publiques-fr-<version>-cli.zip` : `install.sh` macOS/Linux, `install.ps1` Windows) : copie privée de Node.js vérifiée, serveur déclaré dans Claude Desktop et Claude Code, identifiants communs dans le trousseau du système (`api-publiques-fr-config`). `install.ps1` reste à essayer sur un vrai Windows.
+- Le bundle `.mcpb` devient une solution de dépannage pour Claude Desktop seul.
+
+## 0.3.1 – 29/11/2026
+
+- Connecteur local : clés dans le trousseau du système (Keychain, gestionnaire d'identifiants Windows, Secret Service), commande `api-publiques-fr-config` (définir, afficher, tester, supprimer). Plus aucune clé en clair dans la configuration de Claude Code. Variables d'environnement prioritaires.
+- Connecteur distant : le gestionnaire de mots de passe du navigateur peut enregistrer et remplir les identifiants PISTE.
+
+## 0.3.0 – 29/11/2026
+
+- Connexion à la demande : outils libres sans connexion ; outil Sirene, Légifrance ou Judilibre sans clé = bouton « Connect » dans Claude.
+- Nouvel outil `apis_publiques_identifiants` (connecteur distant) pour ajouter ou changer ses clés sans déconnecter le connecteur. **Organisations : l'administrateur doit régler la permission de ce nouvel outil.**
+- Page de connexion : clés précédentes préremplies (cookie chiffré du navigateur, session ou 90 jours) et affichées masquées ; une panne d'API publique n'empêche plus d'autoriser ; stockage des clés expliqué.
+- Les 22 outils sont toujours listés (restrictions par outil en organisation).
+
 ## 0.2.1 – 27/11/2026
 
 - Déploiement automatique sur Scaleway Serverless Containers (GitHub Action) ; sonde `/health` indiquant le commit déployé.

@@ -3,3 +3,4 @@ dist/
 *.mcpb
 mcpb/build/
 .env
+OUTPUTS/

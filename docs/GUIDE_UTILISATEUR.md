@@ -52,6 +52,16 @@ L'ordre des étapes compte : tant que les CGU d'une API ne sont pas acceptées, 
 
 Les identifiants OAuth existants restent valables après une souscription ajoutée : inutile de les régénérer.
 
+## Connecteur distant dans une organisation Claude (Team, Enterprise)
+
+- **Ajout :** un propriétaire de l'organisation ajoute le connecteur une fois (`https://mcp-api-publique.khetys.com/mcp`), pour toute l'organisation.
+- **Connexion personnelle :** chaque membre clique ensuite sur « Connecter » et saisit ses propres clés INSEE et PISTE, toutes facultatives, sur la page de connexion Khétys. Les clés d'un membre ne sont jamais partagées avec les autres.
+- **Restrictions par outil (administrateur) :** l'onglet « Restrictions d'autorisation des outils » demande à l'administrateur de se connecter lui-même, pour que Claude puisse lire la liste des outils. Cette connexion est personnelle, comme celle des membres. Les 22 outils (les 21 outils d'API et `apis_publiques_identifiants`) sont toujours listés, avec ou sans clés : l'administrateur peut régler les autorisations de chaque outil même sans clé INSEE ou PISTE.
+- **Connexion à la demande :** les outils libres (Annuaire des entreprises, BOFiP, data.gouv.fr) fonctionnent sans connexion. Le premier appel d'un outil Sirene, Légifrance ou Judilibre fait apparaître un bouton « Connect » dans la conversation ; après saisie des clés, Claude rejoue l'appel. Si le connecteur est ajouté avec l'option de connexion à la demande (« Sign in when needed ») quand Claude la propose, aucune connexion n'est demandée à l'avance.
+- **Stockage des clés :** aucun sur le serveur. Elles sont chiffrées (AES-256-GCM) dans les jetons de connexion que Claude conserve pour le compte du membre ; seul le serveur Khétys peut les déchiffrer, au moment de chaque appel. La connexion se renouvelle automatiquement jusqu'à 90 jours sans utilisation.
+- **Ajouter, changer ou retirer une clé :** demander à Claude « modifie mes identifiants API publiques ». L'outil `apis_publiques_identifiants` rouvre la page de connexion, sans déconnecter le connecteur. La case « Mémoriser mes clés sur ce navigateur » préremplit le formulaire, ce qui évite de ressaisir les autres clés. Les clés sont alors conservées chiffrées dans un cookie de ce navigateur pendant 90 jours ; à éviter sur un poste partagé. Révoquer la clé sur le portail INSEE ou PISTE coupe aussi l'accès.
+- **Outil sans clé :** un outil Sirene, Légifrance ou Judilibre appelé sans la clé correspondante déclenche une demande d'autorisation dans Claude (bouton de connexion), au lieu d'une erreur.
+
 ## Vérifier l'installation
 
 « Actif » dans `apis_publiques_statut` signifie seulement que les identifiants sont chargés, pas qu'ils donnent accès à l'API. Seule une vraie requête le confirme : demander à Claude de lancer les tests ci-dessous.

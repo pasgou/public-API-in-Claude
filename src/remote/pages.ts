@@ -5,25 +5,50 @@ import type { Check } from "./check.js";
 const esc = (s: unknown) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
+/** Charte Khétys (skill charte-documentaire) : brun #AF6422, orange #F28B30, crème #F7EFE8, encre #111827, Lato. */
 const CSS = `
-:root{--bg:#f6f7f9;--card:#fff;--text:#1b1f24;--muted:#5b6470;--line:#dde1e6;--accent:#1f4fa3;--accent-text:#fff;--ok:#1d7a3c;--ko:#b42318;--soft:#eef3fb}
-@media (prefers-color-scheme:dark){:root{--bg:#111418;--card:#1a1e24;--text:#e7eaee;--muted:#9aa4b0;--line:#2c323a;--accent:#7aa5ff;--accent-text:#0d1117;--ok:#5cc58a;--ko:#ff8a80;--soft:#1d2633}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-main{max-width:760px;margin:0 auto;padding:32px 16px 48px}h1{font-size:1.6rem;margin:0 0 4px}h2{font-size:1.1rem;margin:28px 0 8px}
-.sub{color:var(--muted);margin:0 0 24px}.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px;margin:16px 0}
-label{display:block;font-weight:600;margin:14px 0 4px}input[type=text],input[type=password]{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);font:inherit}
-.hint{color:var(--muted);font-size:.9rem;margin:4px 0 0}.row{display:flex;gap:8px;align-items:center;margin-top:12px}.row label{margin:0;font-weight:400}
-.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}button{font:inherit;padding:10px 18px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text);cursor:pointer}
-button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-text);font-weight:600}button.link{border:none;background:none;color:var(--muted);text-decoration:underline}
-table{width:100%;border-collapse:collapse;font-size:.95rem}td,th{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}td:not(:last-child){white-space:nowrap}td:last-child{overflow-wrap:anywhere}
-.ok{color:var(--ok);font-weight:600}.ko{color:var(--ko);font-weight:600}.err{border-color:var(--ko);color:var(--ko)}
-code,.url{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.9rem;background:var(--soft);padding:2px 6px;border-radius:6px;word-break:break-all}
-.url{display:block;padding:10px 12px;margin:8px 0}a{color:var(--accent)}ol{padding-left:20px}footer{color:var(--muted);font-size:.85rem;margin-top:32px}
+@font-face{font-family:Lato;font-weight:400;font-display:swap;src:url(/static/fonts/lato-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:Lato;font-weight:700;font-display:swap;src:url(/static/fonts/lato-latin-700-normal.woff2) format("woff2")}
+:root{--ancre:#AF6422;--accent:#F28B30;--teinte:#F7EFE8;--encre:#111827;--gris:#6B6F74;--ligne:#E7DCD2;--ok:#1F7A3D;--ko:#C0392B}
+*{box-sizing:border-box}html,body{margin:0;background:#fff}
+body{color:var(--encre);font:16px/1.5 Lato,Calibri,"Segoe UI",sans-serif;position:relative;overflow-x:hidden;min-height:100vh}
+.vague-haut,.vague-bas{position:absolute;left:-10%;width:120%;height:220px;background:var(--teinte);z-index:0}
+.vague-haut{top:-120px;border-radius:0 0 55% 45%/0 0 120px 80px}
+.vague-bas{bottom:-150px;border-radius:45% 55% 0 0/80px 120px 0 0}
+.page{position:relative;z-index:1;max-width:760px;margin:0 auto;padding:24px 16px 120px}
+header{display:flex;align-items:flex-end;gap:16px;padding-bottom:14px}
+header img{height:64px;width:auto}
+.baseline{color:var(--accent);font-weight:700;font-size:.8rem;max-width:200px;line-height:1.3}
+.filet{position:relative;height:4px;margin:0 0 28px}
+.filet::before{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:var(--ancre)}
+.filet::after{content:"";position:absolute;left:0;bottom:0;width:72px;height:3px;background:var(--accent)}
+h1{font-size:1.6rem;color:var(--ancre);margin:0 0 4px}h2{font-size:1.1rem;color:var(--ancre);margin:28px 0 8px}
+.sub{color:var(--gris);margin:0 0 24px}
+.card{background:#fff;border:1px solid var(--ligne);border-radius:4px;padding:20px;margin:16px 0}
+label{display:block;font-weight:700;margin:14px 0 4px}
+input[type=text],input[type=password]{width:100%;padding:10px 12px;border:1px solid var(--ligne);border-radius:4px;background:#fff;color:var(--encre);font:inherit}
+input:focus{outline:2px solid var(--accent);outline-offset:1px}
+.hint{color:var(--gris);font-size:.9rem;margin:4px 0 0}.row{display:flex;gap:8px;align-items:center;margin-top:12px}.row label{margin:0;font-weight:400}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}
+button{font:inherit;padding:10px 18px;border-radius:4px;border:1px solid var(--ancre);background:#fff;color:var(--ancre);cursor:pointer}
+button.primary{background:var(--ancre);color:#fff;font-weight:700}button.link{border:none;background:none;color:var(--gris);text-decoration:underline}
+table{width:100%;border-collapse:collapse;font-size:.95rem}th{background:var(--ancre);color:#fff;text-align:left;padding:8px 6px}
+td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--ligne);vertical-align:top}tr:nth-child(odd) td{background:#FBF8F5}
+td:not(:last-child){white-space:nowrap}td:last-child{overflow-wrap:anywhere}
+.ok{color:var(--ok);font-weight:700}.warn{color:var(--ancre);font-weight:700}.ko{color:var(--ko);font-weight:700}.err{border-color:var(--ko);color:var(--ko)}
+code,.url{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.9rem;background:var(--teinte);padding:2px 6px;border-radius:4px;word-break:break-all}
+.url{display:block;padding:10px 12px;margin:8px 0}a{color:var(--ancre)}ol{padding-left:20px}
+footer{color:var(--gris);font-size:.8rem;margin-top:40px;text-align:center}footer b{color:var(--ancre)}
 `;
 
 const layout = (title: string, body: string) => `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex"><title>${esc(title)}</title><style>${CSS}</style></head><body><main>${body}
-<footer>Outil indépendant, non édité par les administrations concernées. Les identifiants saisis sont chiffrés dans vos jetons de connexion ; le serveur ne les conserve pas.</footer></main></body></html>`;
+<meta name="robots" content="noindex"><link rel="icon" href="/static/logo-khetys.png"><title>${esc(title)}</title><style>${CSS}</style></head><body>
+<div class="vague-haut"></div><div class="vague-bas"></div><div class="page">
+<header><a href="/"><img src="/static/logo-khetys.png" alt="Khétys"></a><div class="baseline">Éveil et Formation à la Gestion d'Entreprise</div></header><div class="filet"></div>
+<main>${body}</main>
+<footer><p>Service proposé par <b>Khétys</b> · <a href="https://www.khetys.com" rel="noopener">khetys.com</a> · <a href="https://github.com/pasgou/public-API-in-Claude" rel="noopener">code source</a></p>
+<p>Outil indépendant, non édité par les administrations concernées. Les identifiants saisis sont chiffrés dans vos jetons de connexion ; le serveur ne les conserve pas.</p></footer>
+</div></body></html>`;
 
 const MODULES = `<table><tr><th>Module</th><th>Accès</th></tr>
 <tr><td>Annuaire des entreprises, BOFiP-Impôts, data.gouv.fr</td><td>sans identifiant</td></tr>
@@ -37,37 +62,51 @@ export function homePage(mcpUrl: string) {
 <div class="card"><h2 style="margin-top:0">Ajouter le connecteur dans Claude</h2>
 <ol><li>Claude (web ou Desktop) → <b>Paramètres → Connecteurs → Ajouter un connecteur personnalisé</b>.</li>
 <li>Nom : <code>API publiques FR</code> ; URL du serveur :<span class="url">${esc(mcpUrl)}</span></li>
-<li>Laisser l'option d'identification proposée par défaut, puis <b>Ajouter</b> et <b>Se connecter</b>.</li>
-<li>La page de connexion de ce serveur s'ouvre : saisir les identifiants souhaités (facultatifs), <b>Tester</b>, puis <b>Autoriser</b>.</li></ol>
+<li>Si Claude propose une connexion « à la demande » (<i>Sign in when needed</i>), la choisir : les outils libres fonctionnent alors sans connexion, et Claude affiche un bouton <b>Connect</b> dans la conversation la première fois qu'un outil Sirene, Légifrance ou Judilibre est demandé. Sinon, garder l'option par défaut et se connecter.</li>
+<li>La page de connexion de ce serveur s'ouvre : saisir les identifiants souhaités (facultatifs), <b>Tester</b>, puis <b>Autoriser</b>. Pour ajouter ou changer une clé plus tard, demander à Claude « modifie mes identifiants API publiques » : la page de connexion se rouvre.</li></ol>
 <p class="hint">Offres Team / Enterprise : l'ajout d'un connecteur personnalisé est réservé à un propriétaire de l'organisation ; chaque membre se connecte ensuite avec ses propres identifiants.</p></div>
 <div class="card"><h2 style="margin-top:0">Modules</h2>${MODULES}
 <p class="hint">Obtenir les identifiants : <a href="https://portail-api.insee.fr/" rel="noopener">portail-api.insee.fr</a> (application « simple », souscription API Sirene, plan Public) ; <a href="https://piste.gouv.fr/" rel="noopener">piste.gouv.fr</a> (application PRODUCTION, CGU Légifrance et JUDILIBRE acceptées avant la souscription).</p></div>`,
   );
 }
 
-export function authorizePage(o: { form: string; client: string; values?: Credentials; checks?: Check[]; error?: string }) {
+export function authorizePage(o: {
+  form: string; client: string; values?: Credentials; checks?: Check[]; error?: string;
+  remember?: boolean; requested?: string[]; prefilled?: boolean;
+}) {
   const v = o.values ?? {};
+  const fin = (x?: string) => (x ? `…${esc(x.slice(-4))}` : "");
+  const enregistres = [v.inseeApiKey && `clé INSEE (${fin(v.inseeApiKey)})`, v.pisteClientId && `PISTE (Client ID ${fin(v.pisteClientId)})`].filter(Boolean);
+  const etat = o.checks || o.error ? "" : o.prefilled
+    ? `<div class="card"><p style="margin:0">Identifiants de votre dernière connexion sur ce navigateur, préremplis : <b>${enregistres.join(", ") || "aucun"}</b>. Modifiez seulement ce qui change ; un champ vidé retire la clé correspondante.</p></div>`
+    : `<div class="card err"><p style="margin:0">Ce navigateur ne conserve pas d'identifiants d'une connexion précédente. Si vous en aviez déjà enregistré (clé INSEE, identifiants PISTE), ressaisissez tous ceux à conserver : un champ laissé vide retire la clé correspondante.</p></div>`;
   const checks = o.checks?.length
     ? `<div class="card"><h2 style="margin-top:0">Résultat du test</h2><table>${o.checks
-        .map((c) => `<tr><td>${esc(c.module)}</td><td class="${c.ok ? "ok" : "ko"}">${c.ok ? "OK" : "Échec"}</td><td>${esc(c.message)}</td></tr>`)
+        .map((c) => `<tr><td>${esc(c.module)}</td><td class="${c.level === "ok" ? "ok" : c.level === "warn" ? "warn" : "ko"}">${c.level === "ok" ? "OK" : c.level === "warn" ? "Indisponible" : "Échec"}</td><td>${esc(c.message)}</td></tr>`)
         .join("")}</table></div>`
-    : o.values && !o.error
+    : o.values && !o.error && !o.prefilled
       ? `<div class="card"><p style="margin:0">Aucun identifiant saisi : seuls les modules sans identifiant seront disponibles.</p></div>`
       : "";
   return layout(
     "Connexion – API publiques françaises",
     `<h1>Connexion</h1><p class="sub">Demande d'accès de <b>${esc(o.client)}</b> au serveur « API publiques françaises ».</p>
-${o.error ? `<div class="card err">${esc(o.error)}</div>` : ""}${checks}
-<form method="post" action="/authorize" autocomplete="off"><input type="hidden" name="form" value="${esc(o.form)}">
+${o.error ? `<div class="card err">${esc(o.error)}</div>` : ""}${etat}${checks}
+<div class="card"><h2 style="margin-top:0">Où sont conservées vos clés ?</h2>
+<p style="margin:0 0 8px">Nulle part sur ce serveur. Les clés saisies ci-dessous sont chiffrées (AES-256-GCM) dans les jetons de connexion que ce serveur remet à Claude. Claude conserve ces jetons pour votre seul compte ; seul ce serveur peut les déchiffrer, au moment de chaque appel aux API publiques.</p>
+<p style="margin:0 0 8px">Durée : la connexion se renouvelle automatiquement jusqu'à 90 jours sans utilisation. Pour retirer l'accès : déconnecter le connecteur dans Claude (Paramètres → Connecteurs), ou révoquer la clé sur le portail de l'INSEE ou de PISTE. Pour changer de clés : déconnecter, puis reconnecter.</p>
+<p class="hint" style="margin:0">Organisation (Team, Enterprise) : chaque membre a sa propre connexion et ses propres clés. La connexion d'un administrateur depuis les paramètres de l'organisation est aussi personnelle ; elle sert à afficher la liste des outils pour régler les autorisations, et ne donne pas ses clés aux autres membres.</p></div>
+<form method="post" action="/authorize"><input type="hidden" name="form" value="${esc(o.form)}">
 <div class="card"><h2 style="margin-top:0">Sirene (INSEE) — facultatif</h2>
-<label for="insee">Clé API</label><input id="insee" name="insee_api_key" type="password" value="${esc(v.inseeApiKey)}" spellcheck="false">
+<label for="insee">Clé API</label><input id="insee" name="insee_api_key" type="password" autocomplete="off" value="${esc(v.inseeApiKey)}" spellcheck="false">
 <p class="hint">portail-api.insee.fr → Applications → votre application → Souscriptions → API Sirene.</p></div>
 <div class="card"><h2 style="margin-top:0">Légifrance et Judilibre (PISTE) — facultatif</h2>
-<label for="pid">Client ID</label><input id="pid" name="piste_client_id" type="text" value="${esc(v.pisteClientId)}" spellcheck="false">
-<label for="psec">Client Secret</label><input id="psec" name="piste_client_secret" type="password" value="${esc(v.pisteClientSecret)}" spellcheck="false">
+<label for="pid">Client ID</label><input id="pid" name="piste_client_id" type="text" autocomplete="username" value="${esc(v.pisteClientId)}" spellcheck="false">
+<label for="psec">Client Secret</label><input id="psec" name="piste_client_secret" type="password" autocomplete="current-password" value="${esc(v.pisteClientSecret)}" spellcheck="false">
 <div class="row"><input id="psb" name="piste_sandbox" type="checkbox"${v.pisteSandbox ? " checked" : ""}><label for="psb">Identifiants de bac à sable (SANDBOX)</label></div>
-<p class="hint">piste.gouv.fr → application PRODUCTION → Identifiants OAuth. Les CGU de Légifrance et JUDILIBRE doivent être acceptées avant la souscription.</p></div>
+<p class="hint">piste.gouv.fr → application PRODUCTION → Identifiants OAuth. Les CGU de Légifrance et JUDILIBRE doivent être acceptées avant la souscription. Le gestionnaire de mots de passe de votre navigateur (Trousseau iCloud, Chrome…) peut enregistrer ce couple et le remplir ensuite sur tous vos appareils synchronisés.</p></div>
 <div class="card"><p style="margin:0"><b>Toujours disponibles, sans identifiant :</b> Annuaire des entreprises, BOFiP-Impôts, data.gouv.fr.</p></div>
+<div class="card"><div class="row" style="margin-top:0"><input id="rem" name="remember" type="checkbox"${o.remember ? " checked" : ""}><label for="rem">Mémoriser mes clés sur ce navigateur</label></div>
+<p class="hint">Après chaque autorisation, vos clés restent chiffrées dans un cookie de ce navigateur jusqu'à sa fermeture, pour préremplir ce formulaire si vous ajoutez ou changez une clé. Case cochée : conservation 90 jours. À éviter sur un poste partagé ; pour tout effacer, vider les champs et autoriser.</p></div>
 <div class="actions"><button class="primary" name="action" value="autoriser">Autoriser</button><button name="action" value="tester">Tester les identifiants</button><button class="link" name="action" value="refuser" formnovalidate>Refuser</button></div>
 </form>`,
   );

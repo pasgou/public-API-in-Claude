@@ -15,29 +15,38 @@ Serveur MCP qui donne à Claude un accès direct aux API des administrations fra
 
 ## Installation
 
-### Claude Desktop (installation graphique)
+### Installation locale : Claude Desktop et Claude Code (recommandée)
 
-1. Télécharger `api-publiques-fr-<version>.mcpb` depuis la [dernière release](https://github.com/pasgou/public-API-in-Claude/releases/latest) (ou le construire : `npm run pack:mcpb`).
-2. Double-cliquer sur le fichier, ou Claude Desktop → Paramètres → Extensions → glisser le fichier.
-3. Le formulaire d'installation propose les champs facultatifs : clé Sirene, Client ID / Secret PISTE, case « bac à sable ». Laisser vide = module désactivé. Les champs marqués `sensitive` sont masqués et stockés de façon sécurisée par l'application (spécification MCPB).
+Télécharger `api-publiques-fr-<version>-cli.zip` depuis la [dernière release](https://github.com/pasgou/public-API-in-Claude/releases/latest), le dézipper, puis :
 
-Prérequis : Node.js ≥ 20.3 disponible pour Claude Desktop (runtime intégré de l'application pour les extensions, ou Node installé sur le poste — à vérifier selon la version de Claude Desktop).
+- macOS, Linux : `sh install.sh`
+- Windows : `powershell -ExecutionPolicy Bypass -File .\install.ps1`
+
+Aucun droit administrateur ni logiciel préalable. Le script installe une copie privée de Node.js (nodejs.org, empreinte SHA-256 vérifiée) et le serveur dans le profil de l'utilisateur. Il déclare le serveur dans Claude Desktop (sauvegarde `.bak`, autres serveurs conservés) et, si la commande `claude` est présente, dans Claude Code. Les deux lancent le même programme et lisent les mêmes identifiants, enregistrés une seule fois dans le trousseau du système :
+
+```bash
+api-publiques-fr-config
+```
+
+Variantes : `api-publiques-fr-config afficher`, `tester`, `supprimer`. Relancer le script met à jour l'installation.
+
+### Claude Desktop seul : bundle .mcpb (dépannage)
+
+Le fichier `api-publiques-fr-<version>.mcpb` s'installe par double-clic ; ses identifiants sont saisis dans le formulaire de l'extension, qui les conserve dans Claude Desktop et non dans le trousseau. Ne pas l'utiliser en même temps que l'installation locale ci-dessus (outils en double).
 
 ### Connecteur distant (claude.ai, Desktop, mobile, Cowork)
 
 Une fois le serveur déployé (voir « Déploiement du serveur distant »), sa page d'accueil indique l'URL à saisir dans Claude : **Paramètres → Connecteurs → Ajouter un connecteur personnalisé**. À la connexion, Claude ouvre la page de connexion du serveur : chaque utilisateur y saisit ses propres identifiants INSEE / PISTE (facultatifs), les teste, puis autorise. Offres Team / Enterprise : l'ajout est réservé à un propriétaire de l'organisation.
 
-### Claude Code
+### Depuis les sources (développement)
 
 ```bash
-git clone https://github.com/pasgou/public-API-in-Claude api-publiques-fr && cd api-publiques-fr && npm ci && npm run build
+git clone https://github.com/pasgou/public-API-in-Claude api-publiques-fr && cd api-publiques-fr && npm ci && npm run build && npm run config
 ```
 
 ```bash
-claude mcp add api-publiques-fr -s user -e INSEE_API_KEY=... -e PISTE_CLIENT_ID=... -e PISTE_CLIENT_SECRET=... -- node "$PWD/dist/index.js"
+claude mcp add api-publiques-fr -s user -- node "$PWD/dist/index.js"
 ```
-
-Omettre les `-e` des modules non souhaités.
 
 ## Obtenir les identifiants
 
@@ -87,7 +96,7 @@ Mise en place, une seule fois :
 2. GitHub → Settings → Secrets and variables → Actions → Secrets : `SCW_ACCESS_KEY`, `SCW_SECRET_KEY`, `SCW_DEFAULT_PROJECT_ID`, `SCW_DEFAULT_ORGANIZATION_ID`.
 3. Lancer le workflow. Au premier passage, il crée le registre privé, l'espace de conteneurs et le conteneur, et génère `SERVER_SECRET` directement dans Scaleway (secret jamais stocké dans GitHub). Le résumé de l'exécution donne l'URL à saisir dans Claude.
 
-Domaine personnalisé (facultatif) : créer un enregistrement DNS CNAME vers le domaine Scaleway du conteneur, l'ajouter dans la console (conteneur → Network & Domains → Add Custom domain), attendre l'état `ready`, renseigner la variable GitHub `PUBLIC_URL` (`https://mcp.exemple.fr`) et relancer le workflow. Changer d'URL publique invalide les connexions existantes : chaque utilisateur se reconnecte dans Claude.
+Domaine personnalisé (facultatif) : créer chez le registraire un enregistrement DNS CNAME du sous-domaine voulu vers l'adresse Scaleway du conteneur (affichée dans le résumé du workflow), renseigner la variable GitHub `PUBLIC_URL` (ex. `https://mcp.exemple.fr`), puis relancer le workflow : il vérifie le CNAME, rattache le domaine au conteneur, attend le certificat TLS et bascule l'URL publique. Changer d'URL publique invalide les connexions existantes : chaque utilisateur supprime et recrée le connecteur dans Claude.
 
 Chaque déploiement : image étiquetée par commit, contrôle Trivy (vulnérabilités hautes et critiques corrigeables bloquantes), mise à jour du conteneur, puis vérification que `/health` renvoie le commit attendu, que `/mcp` répond 401 et que les métadonnées OAuth sont cohérentes.
 
@@ -112,6 +121,12 @@ npm run pack:mcpb
 ```
 
 ```bash
+npm run pack:cli
+```
+
+`pack:cli` construit le paquet d'installation (`install.sh`, `install.ps1` en UTF-8 avec BOM, contrôlé à la construction). Essai isolé : dézipper puis `HOME=$(mktemp -d) sh install.sh`, puis vérifier `HOME=… claude mcp get api-publiques-fr` (« Connected »). `install.ps1` n'a pas encore été exécuté sur un vrai Windows.
+
+```bash
 PUBLIC_URL=http://localhost:8080 SERVER_SECRET=$(openssl rand -base64 48) npm run start:remote
 ```
 
@@ -126,6 +141,10 @@ Journal des versions : [docs/CHANGELOG.md](docs/CHANGELOG.md). Publication : wor
 ## Contributeur
 
 Projet développé par Khétys (intégration Odoo, conseil et formation). Les exemples et jeux de test du dépôt ne contiennent aucune donnée permettant d'identifier une personne ou une entreprise ayant servi aux essais : recherches par critères (code NAF, département), références juridiques publiques uniquement.
+
+## Licence
+
+Code sous licence MIT (fichier `LICENSE`), © 2026 Khétys. La police Lato embarquée dans `public/fonts/` relève de la SIL Open Font License 1.1 (`public/fonts/OFL-Lato.txt`).
 
 ## Avertissements
 

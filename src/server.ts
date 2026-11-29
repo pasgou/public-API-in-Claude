@@ -6,12 +6,17 @@ import { registerEntreprises } from "./tools/entreprises.js";
 import { registerJudilibre } from "./tools/judilibre.js";
 import { registerLegifrance } from "./tools/legifrance.js";
 import { registerSirene } from "./tools/sirene.js";
-import { registerStatut } from "./tools/statut.js";
+import { registerIdentifiants, registerStatut } from "./tools/statut.js";
 
-export const VERSION = "0.2.1";
+export const VERSION = "0.3.2";
 
 /** Une instance par connexion stdio ou par requête HTTP, avec les identifiants de l'utilisateur concerné. */
-export function createServer(creds: Credentials): McpServer {
+/**
+ * allModules = true (serveur distant) : tous les outils sont toujours listés, pour que la liste soit identique pour
+ * tous les membres d'une organisation (restrictions par outil) ; un outil sans identifiants renvoie une erreur
+ * expliquant comment les saisir. allModules = false (local) : seuls les modules configurés sont exposés.
+ */
+export function createServer(creds: Credentials, opts: { allModules?: boolean } = {}): McpServer {
   const server = new McpServer(
     { name: "api-publiques-fr", version: VERSION },
     {
@@ -21,11 +26,12 @@ export function createServer(creds: Credentials): McpServer {
     },
   );
   registerStatut(server, creds);
+  if (opts.allModules) registerIdentifiants(server, creds);
   registerEntreprises(server);
   registerBofip(server);
   registerDatagouv(server);
-  if (hasInsee(creds)) registerSirene(server, creds);
-  if (hasPiste(creds)) {
+  if (opts.allModules || hasInsee(creds)) registerSirene(server, creds);
+  if (opts.allModules || hasPiste(creds)) {
     registerLegifrance(server, creds);
     registerJudilibre(server, creds);
   }

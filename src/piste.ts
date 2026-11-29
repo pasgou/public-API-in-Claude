@@ -16,7 +16,7 @@ const cacheKey = (c: Credentials) =>
 export async function pisteToken(c: Credentials, signal?: AbortSignal, force = false): Promise<string> {
   if (!hasPiste(c)) {
     throw new Error(
-      "PISTE non configuré : renseigner le Client ID et le Client Secret d'une application piste.gouv.fr souscrite à Légifrance et/ou Judilibre (CGU acceptées).",
+      "Légifrance / Judilibre : identifiants PISTE non renseignés (application piste.gouv.fr souscrite, CGU acceptées). Pour les activer : dans Claude, Paramètres → Connecteurs → ce connecteur → Déconnecter, puis Connecter et saisir les identifiants sur la page de connexion (version distante) ; ou renseigner la variable d'environnement (version locale) PISTE_CLIENT_ID et PISTE_CLIENT_SECRET.",
     );
   }
   const key = cacheKey(c);

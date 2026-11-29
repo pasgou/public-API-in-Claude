@@ -1,0 +1,36 @@
+API publiques françaises pour Claude — installation du connecteur local
+=======================================================================
+
+Aucun droit administrateur ni logiciel préalable : le script installe sa propre
+copie de Node.js (site officiel nodejs.org, empreinte vérifiée). Connexion Internet
+requise (nodejs.org, registry.npmjs.org).
+
+Claude Desktop et Claude Code utilisent le même serveur et les mêmes identifiants,
+enregistrés une seule fois dans le trousseau du système (Keychain sur macOS,
+gestionnaire d'identifiants sur Windows, Secret Service sous Linux).
+
+MACOS ET LINUX
+--------------
+1. Dézippez ce dossier.
+2. Dans un terminal, depuis ce dossier :
+       sh install.sh
+3. Enregistrez vos clés (facultatives) :
+       ~/.local/bin/api-publiques-fr-config
+
+WINDOWS
+-------
+1. Dézippez ce dossier (clic droit > Extraire tout).
+2. Ouvrez PowerShell dans ce dossier (clic droit > « Ouvrir dans le Terminal ») :
+       powershell -ExecutionPolicy Bypass -File .\install.ps1
+3. Dans une nouvelle fenêtre PowerShell :
+       api-publiques-fr-config
+
+ENSUITE
+-------
+1. Quittez puis rouvrez Claude Desktop (et Claude Code).
+2. Demandez à Claude : « Quel est l'état des API publiques ? »
+
+Clés : api-publiques-fr-config (définir), « afficher », « tester », « supprimer ».
+Mise à jour : relancez le script avec la nouvelle version de ce dossier.
+Sans installation : le connecteur distant https://mcp-api-publique.khetys.com/mcp
+s'ajoute directement dans Claude (Paramètres > Connecteurs).

@@ -13,7 +13,8 @@ const SERVICE = "API Sirene (INSEE)";
 const NOTE_DIFFUSION =
   "Unités en diffusion partielle (statutDiffusion = P, art. R123-232-1 C. com.) : informations personnelles à ne pas rediffuser intégralement ni utiliser à des fins de prospection.";
 
-async function sirene(apiKey: string, path: string, query: Query, signal: AbortSignal) {
+async function sirene(apiKey: string | undefined, path: string, query: Query, signal: AbortSignal) {
+  if (!apiKey) throw new Error("Sirene : clé API INSEE non renseignée. Pour l'activer : dans Claude, Paramètres → Connecteurs → ce connecteur → Déconnecter, puis Connecter et saisir les identifiants sur la page de connexion (version distante) ; ou renseigner la variable d'environnement (version locale) INSEE_API_KEY.");
   return request<Record<string, unknown>>(`${config.inseeBase}${path}`, {
     service: SERVICE,
     query: { ...query, masquerValeursNulles: true },
@@ -43,7 +44,7 @@ function hasPartial(data: unknown): boolean {
 const out = (data: unknown) => json(prune(data), hasPartial(data) ? NOTE_DIFFUSION : undefined);
 
 export function registerSirene(server: McpServer, creds: Credentials) {
-  const key = creds.inseeApiKey!;
+  const key = creds.inseeApiKey;
   server.registerTool(
     "sirene_unite_legale",
     {
