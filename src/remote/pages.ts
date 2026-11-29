@@ -35,7 +35,7 @@ button.primary{background:var(--ancre);color:#fff;font-weight:700}button.link{bo
 table{width:100%;border-collapse:collapse;font-size:.95rem}th{background:var(--ancre);color:#fff;text-align:left;padding:8px 6px}
 td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--ligne);vertical-align:top}tr:nth-child(odd) td{background:#FBF8F5}
 td:not(:last-child){white-space:nowrap}td:last-child{overflow-wrap:anywhere}
-.ok{color:var(--ok);font-weight:700}.ko{color:var(--ko);font-weight:700}.err{border-color:var(--ko);color:var(--ko)}
+.ok{color:var(--ok);font-weight:700}.warn{color:var(--ancre);font-weight:700}.ko{color:var(--ko);font-weight:700}.err{border-color:var(--ko);color:var(--ko)}
 code,.url{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.9rem;background:var(--teinte);padding:2px 6px;border-radius:4px;word-break:break-all}
 .url{display:block;padding:10px 12px;margin:8px 0}a{color:var(--ancre)}ol{padding-left:20px}
 footer{color:var(--gris);font-size:.8rem;margin-top:40px;text-align:center}footer b{color:var(--ancre)}
@@ -81,7 +81,7 @@ export function authorizePage(o: {
     : "";
   const checks = o.checks?.length
     ? `<div class="card"><h2 style="margin-top:0">Résultat du test</h2><table>${o.checks
-        .map((c) => `<tr><td>${esc(c.module)}</td><td class="${c.ok ? "ok" : "ko"}">${c.ok ? "OK" : "Échec"}</td><td>${esc(c.message)}</td></tr>`)
+        .map((c) => `<tr><td>${esc(c.module)}</td><td class="${c.level === "ok" ? "ok" : c.level === "warn" ? "warn" : "ko"}">${c.level === "ok" ? "OK" : c.level === "warn" ? "Indisponible" : "Échec"}</td><td>${esc(c.message)}</td></tr>`)
         .join("")}</table></div>`
     : o.values && !o.error && !o.prefilled
       ? `<div class="card"><p style="margin:0">Aucun identifiant saisi : seuls les modules sans identifiant seront disponibles.</p></div>`

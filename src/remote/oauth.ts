@@ -176,7 +176,8 @@ export async function authorizePost(req: Request, res: Response, s: OAuthSetting
     return res.type("html").send(authorizePage({ form: String(b.form), client: f.lb, values: creds, remember, requested: requestedModules(f.sc), error: "PISTE : renseigner le Client ID et le Client Secret, ou aucun des deux." }));
   }
   const checks: Check[] = await checkCredentials(creds);
-  const failed = checks.some((c) => !c.ok);
+  // Seuls des identifiants refusés bloquent ; une panne d'API (avertissement) n'empêche pas d'autoriser.
+  const failed = checks.some((c) => c.level === "error");
   if (b.action === "tester" || failed) {
     return res.type("html").send(
       authorizePage({
@@ -186,7 +187,7 @@ export async function authorizePost(req: Request, res: Response, s: OAuthSetting
         remember,
         requested: requestedModules(f.sc),
         checks,
-        error: failed && b.action !== "tester" ? "Connexion non autorisée : corriger ou vider les champs en erreur." : undefined,
+        error: failed && b.action !== "tester" ? "Identifiants refusés : corriger ou vider les champs en échec, puis autoriser. Les autres modules restent utilisables." : undefined,
       }),
     );
   }
