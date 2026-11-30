@@ -1,0 +1,61 @@
+# Application Mac « API publiques françaises » : compilation, tests Swift, moteur Node.js universel et paquet .pkg
+# sur un Mac de GitHub. Sert de vérification (aucun Mac dans l'environnement de développement) et, appelé par
+# Release, joint le paquet à la release. Paquet non signé tant que les secrets Apple ne sont pas fournis.
+name: Application Mac
+
+on:
+  push:
+    branches-ignore: [main]
+    paths: ["macos/**", "packaging/mac/**", "src/**", "public/**", "package.json", "package-lock.json", ".github/workflows/macos-app.yml"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release à laquelle joindre le paquet (ex. v0.5.0) ; vide = artefact du workflow seulement"
+        required: false
+  workflow_call:
+    inputs:
+      ref:
+        type: string
+        required: true
+      tag:
+        type: string
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  pkg:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Construire le paquet
+        run: ./packaging/mac/build_pkg.sh
+
+      - name: Empreinte
+        id: pkg
+        run: |
+          F=$(ls dist/api-publiques-fr-*-macos.pkg)
+          shasum -a 256 "$F" | sed 's#dist/##' > "$F.sha256"
+          echo "file=$F" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: api-publiques-fr-macos-pkg
+          path: dist/api-publiques-fr-*-macos.pkg*
+          retention-days: 14
+
+      - name: Joindre à la release
+        if: inputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ inputs.tag }}" "${{ steps.pkg.outputs.file }}" "${{ steps.pkg.outputs.file }}.sha256" --clobber --repo "${{ github.repository }}"

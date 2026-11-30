@@ -1,6 +1,6 @@
 {
   "name": "api-publiques-fr-mcp-server",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Serveur MCP donnant à Claude l'accès aux API publiques françaises : Recherche d'entreprises, Sirene (INSEE), Légifrance et Judilibre (PISTE), BOFiP-Impôts, data.gouv.fr.",
   "type": "module",
   "bin": {

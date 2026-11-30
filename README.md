@@ -30,6 +30,12 @@ api-publiques-fr-config
 
 La commande ouvre la page de connexion dans le navigateur (un onglet par administration, test, puis « Enregistrer dans le trousseau »). Depuis Claude, « modifie mes identifiants API publiques » ouvre la même page et les clés s'appliquent sans redémarrage. Variantes : `api-publiques-fr-config terminal` (saisie masquée), `afficher`, `tester`, `supprimer`. Relancer le script met à jour l'installation.
 
+### Application Mac (essai, non signée)
+
+`api-publiques-fr-<version>-macos.pkg` installe l'application « API publiques françaises » (Apple Silicon et Intel, macOS 13+), sans Terminal ni logiciel préalable : au premier lancement elle déclare le connecteur dans Claude Desktop et Claude Code ; **Gérer mes identifiants…** ouvre la même page de connexion à onglets que ci-dessus ; **Tester** vérifie les clés. Tant que le compte Apple Developer de Khétys n'est pas actif, le paquet n'est ni signé ni notarisé : après téléchargement, macOS le bloque (Réglages système → Confidentialité et sécurité → « Ouvrir quand même »), et l'accès au trousseau peut être redemandé après chaque mise à jour (« Toujours autoriser »). Ne pas l'installer en plus de l'installation locale ci-dessus : l'application la remplace dans la configuration de Claude.
+
+Construction sur un Mac avec Xcode : `./packaging/mac/build_pkg.sh` (paquet dans `dist/`). La même construction tourne sur un Mac de GitHub (workflow « Application Mac ») et joint le paquet à chaque release.
+
 ### Claude Desktop seul : bundle .mcpb (dépannage)
 
 Le fichier `api-publiques-fr-<version>.mcpb` s'installe par double-clic ; ses identifiants sont saisis dans le formulaire de l'extension, qui les conserve dans Claude Desktop et non dans le trousseau. Ne pas l'utiliser en même temps que l'installation locale ci-dessus (outils en double).

@@ -4,3 +4,5 @@ dist/
 mcpb/build/
 .env
 OUTPUTS/
+build/
+macos/.build/

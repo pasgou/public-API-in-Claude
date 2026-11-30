@@ -1,5 +1,10 @@
 # Journal des versions
 
+## 0.5.0 – 30/11/2026
+
+- Application Mac « API publiques françaises » (`api-publiques-fr-<version>-macos.pkg`, universelle, macOS 13+) : branchement automatique de Claude Desktop et Claude Code au premier lancement, page de connexion à onglets dans le navigateur, test des identifiants, état de chaque source, guide intégré, retrait du connecteur. Moteur Node.js embarqué (`moteur api …`, réponses JSON). Paquet non signé pour l'instant (essais).
+- GitHub Action « Application Mac » : construction et tests sur un Mac de GitHub, paquet joint à la release.
+
 ## 0.4.0 – 30/11/2026
 
 - Connecteur local (Claude Desktop, Claude Code) : page de connexion dans le navigateur, même présentation à onglets que le connecteur distant (INSEE, PISTE, sans clé, stockage), servie sur 127.0.0.1 (port aléatoire, jeton, 5 minutes) ; enregistrement dans le trousseau. Ouverte par `api-publiques-fr-config` ou depuis Claude avec l'outil `apis_publiques_identifiants` ; les clés s'appliquent sans redémarrer Claude. Saisie dans le Terminal : `api-publiques-fr-config terminal`.

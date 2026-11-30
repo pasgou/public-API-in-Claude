@@ -28,6 +28,9 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.prep.outputs.version }}
+      sha: ${{ steps.prep.outputs.sha }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -80,3 +83,11 @@ jobs:
             gh release create "v$V" dist/api-publiques-fr-$V.mcpb* $(ls dist/api-publiques-fr-$V-cli.zip* 2>/dev/null) \
               --target "${{ steps.prep.outputs.sha }}" --title "v$V" --notes-file notes.md $LATEST
           fi
+
+  # Application Mac : construite sur un Mac de GitHub, jointe à la release (non signée tant que le compte Apple n'est pas actif).
+  macos:
+    needs: release
+    uses: ./.github/workflows/macos-app.yml
+    with:
+      ref: ${{ needs.release.outputs.sha }}
+      tag: v${{ needs.release.outputs.version }}

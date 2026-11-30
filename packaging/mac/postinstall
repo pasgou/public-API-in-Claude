@@ -1,0 +1,10 @@
+#!/bin/bash
+# Ouvre l'application pour la personne connectée : au premier lancement, elle branche Claude Desktop et Claude Code.
+# Sans session ouverte (déploiement à distance), elle s'ouvrira depuis Applications.
+APP="/Applications/@APP_DIR@.app"
+
+user="$(stat -f%Su /dev/console)"
+if [[ -n "$user" && "$user" != "root" && "$user" != "loginwindow" ]]; then
+    launchctl asuser "$(id -u "$user")" open "$APP" || true
+fi
+exit 0

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Guide d'utilisation – API publiques françaises</title>
+<style>
+:root{color-scheme:light;--brun:#AF6422;--orange:#F28B30;--creme:#F7EFE8;--encre:#111827;--gris:#6B6F74;--ligne:#E7DCD2}
+body{margin:0;background:#fff;color:var(--encre);font:16px/1.55 Lato,-apple-system,"Helvetica Neue",sans-serif}
+main{max-width:760px;margin:0 auto;padding:28px 20px 60px}
+header{display:flex;align-items:flex-end;gap:14px;padding-bottom:12px}
+header img{height:56px}
+.baseline{color:var(--orange);font-weight:700;font-size:.8rem}
+.filet{position:relative;height:4px;margin:0 0 24px}
+.filet::before{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:var(--brun)}
+.filet::after{content:"";position:absolute;left:0;bottom:0;width:72px;height:3px;background:var(--orange)}
+h1,h2{color:var(--brun)}h1{font-size:1.6rem;margin:0 0 6px}h2{font-size:1.15rem;margin:28px 0 8px}
+table{width:100%;border-collapse:collapse;font-size:.95rem}th{background:var(--brun);color:#fff;text-align:left;padding:8px}
+td{padding:8px;border-bottom:1px solid var(--ligne);vertical-align:top}
+code{background:var(--creme);padding:1px 5px;border-radius:4px}
+.note{color:var(--gris);font-size:.92rem}
+</style>
+</head>
+<body><main>
+<header><img src="../logo.png" alt="Khétys"><span class="baseline">Éveil et Formation à la Gestion d'Entreprise</span></header>
+<div class="filet"></div>
+<h1>API publiques françaises — guide d'utilisation</h1>
+<p>L'application branche Claude Desktop et Claude Code sur six sources officielles : Légifrance, Judilibre, BOFiP-Impôts, Sirene (INSEE), l'Annuaire des entreprises et data.gouv.fr. Claude cite chaque réponse avec l'identifiant de la source (article, BOI, numéro de pourvoi, SIREN) et sa date de version.</p>
+
+<h2>Premier lancement</h2>
+<p>L'application déclare le connecteur dans Claude Desktop, et dans Claude Code s'il est installé, avec une copie de sauvegarde de la configuration. Quittez puis rouvrez Claude Desktop : le connecteur « api-publiques-fr » apparaît. Les sources sans clé (Annuaire des entreprises, BOFiP, data.gouv.fr) fonctionnent aussitôt.</p>
+
+<h2>Enregistrer vos identifiants</h2>
+<p>Cliquez sur <b>Gérer mes identifiants…</b> : la page de connexion s'ouvre dans votre navigateur, avec un onglet par administration. Saisissez vos clés, cliquez sur <b>Tester les identifiants</b>, puis sur <b>Enregistrer dans le trousseau</b>. Elles sont rangées une seule fois dans le trousseau du Mac, et Claude Desktop comme Claude Code les utilisent.</p>
+<table>
+<tr><th>Source</th><th>Identifiant</th><th>Où l'obtenir (gratuit)</th></tr>
+<tr><td>Sirene</td><td>Clé API INSEE</td><td>portail-api.insee.fr : application en mode « simple », souscription à l'API Sirene, plan Public</td></tr>
+<tr><td>Légifrance, Judilibre</td><td>Client ID et Client Secret PISTE</td><td>piste.gouv.fr : application PRODUCTION ; accepter les CGU de Légifrance et JUDILIBRE avant de les cocher dans l'application</td></tr>
+</table>
+<p>Depuis Claude, la phrase « modifie mes identifiants API publiques » ouvre la même page ; les clés s'appliquent alors sans redémarrer Claude. Après une modification depuis l'application, quittez puis rouvrez Claude Desktop.</p>
+
+<h2>Demandes à Claude</h2>
+<ul>
+<li>« Quel est l'état des API publiques ? »</li>
+<li>« Trouve l'article L. 123-12 du Code de commerce en vigueur au 31 décembre 2025. »</li>
+<li>« Que dit le BOFiP sur le crédit d'impôt recherche ? Cite le BOI. »</li>
+<li>« Liste les décisions récentes de la Cour de cassation sur le devoir de conseil de l'expert-comptable. »</li>
+</ul>
+
+<h2>Trousseau</h2>
+<p>À la première utilisation, macOS peut demander l'autorisation d'accès au trousseau pour « moteur » : choisissez <b>Toujours autoriser</b>. Tant que l'application n'est pas signée par Apple, cette demande peut revenir après chaque mise à jour.</p>
+
+<h2>Retirer le connecteur</h2>
+<p>Menu <b>Aide → Retirer le connecteur de Claude…</b> Vos identifiants restent dans le trousseau. Pour les effacer : <b>Gérer mes identifiants…</b>, vider les champs, puis enregistrer.</p>
+
+<p class="note">Outil indépendant, non édité par les administrations concernées. Proposé par Khétys — khetys.com. Code source sous licence MIT : github.com/pasgou/public-API-in-Claude.</p>
+</main></body>
+</html>
