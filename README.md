@@ -6,6 +6,8 @@ Serveur MCP qui donne à Claude un accès direct aux API des administrations fra
 |---|---|---|---|
 | Recherche d'entreprises | DINUM – recherche-entreprises.api.gouv.fr | libre (7 req/s par IP) | `entreprises_rechercher`, `entreprises_autour_point` |
 | BOFiP-Impôts (en vigueur) | DGFiP – jeu `bofip-vigueur`, data.economie.gouv.fr | libre | `bofip_rechercher`, `bofip_document` |
+| BODACC | DILA – jeu `annonces-commerciales`, bodacc.fr (Opendatasoft v2.1) | libre (Licence Ouverte 2.0) | `bodacc_rechercher` |
+| Adresses | IGN – Géoplateforme, géocodage et autocomplétion (BAN, BD TOPO®, PCI) | libre (50 et 10 req/s par IP) | `adresse_geocoder`, `adresse_completer` |
 | data.gouv.fr | Catalogue v1 + API tabulaire | libre | `datagouv_rechercher`, `datagouv_jeu_de_donnees`, `datagouv_donnees_tabulaires` |
 | Sirene 3.11 | INSEE – api.insee.fr | clé INSEE (30 req/min) | `sirene_unite_legale`, `sirene_etablissement`, `sirene_rechercher`, `sirene_successions` |
 | Légifrance | DILA via PISTE | OAuth2 PISTE | `legifrance_rechercher`, `legifrance_article`, `legifrance_consulter`, `legifrance_table_matieres`, `legifrance_lister_codes`, `legifrance_convention_collective` |

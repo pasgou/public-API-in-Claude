@@ -1,5 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { type Credentials, hasInsee, hasPiste } from "./config.js";
+import { registerAdresse } from "./tools/adresse.js";
+import { registerBodacc } from "./tools/bodacc.js";
 import { registerBofip } from "./tools/bofip.js";
 import { registerDatagouv } from "./tools/datagouv.js";
 import { registerEntreprises } from "./tools/entreprises.js";
@@ -9,7 +11,7 @@ import { registerSirene } from "./tools/sirene.js";
 import { registerIdentifiantsLocal } from "./local/outil-identifiants.js";
 import { registerIdentifiants, registerStatut } from "./tools/statut.js";
 
-export const VERSION = "0.5.0";
+export const VERSION = "0.6.0";
 
 /** Une instance par connexion stdio ou par requête HTTP, avec les identifiants de l'utilisateur concerné. */
 /**
@@ -22,7 +24,7 @@ export function createServer(creds: Credentials, opts: { allModules?: boolean; i
     { name: "api-publiques-fr", version: VERSION },
     {
       instructions:
-        "Sources officielles françaises. Citer systématiquement la source renvoyée (identifiant BOI, LEGIARTI/LEGITEXT, ECLI ou n° de pourvoi, SIREN) avec sa date de version. " +
+        "Sources officielles françaises. Citer systématiquement la source renvoyée (identifiant BOI, LEGIARTI/LEGITEXT, ECLI ou n° de pourvoi, SIREN, annonce BODACC) avec sa date de version. " +
         "Ne jamais compléter une référence absente des résultats. Si un module attendu manque, appeler apis_publiques_statut.",
     },
   );
@@ -32,6 +34,8 @@ export function createServer(creds: Credentials, opts: { allModules?: boolean; i
   registerEntreprises(server);
   registerBofip(server);
   registerDatagouv(server);
+  registerBodacc(server);
+  registerAdresse(server);
   if (opts.allModules || hasInsee(creds)) registerSirene(server, creds);
   if (opts.allModules || hasPiste(creds)) {
     registerLegifrance(server, creds);

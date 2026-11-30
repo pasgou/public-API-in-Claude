@@ -2,9 +2,9 @@
   "manifest_version": "0.3",
   "name": "api-publiques-fr",
   "display_name": "API publiques françaises",
-  "version": "0.5.0",
-  "description": "Annuaire des entreprises, Sirene, Légifrance, Judilibre, BOFiP et data.gouv.fr dans Claude.",
-  "long_description": "Connecte Claude aux API des administrations françaises.\n\n**Sans clé** : Recherche d'entreprises (DINUM), BOFiP-Impôts en vigueur (DGFiP), catalogue et API tabulaire data.gouv.fr.\n\n**Avec clé** : Sirene 3.11 (clé INSEE, portail-api.insee.fr) ; Légifrance et Judilibre (identifiants OAuth d'une application PISTE, piste.gouv.fr).\n\nLes champs laissés vides désactivent simplement le module correspondant. Outil projet indépendant, non édité par les administrations concernées.",
+  "version": "0.6.0",
+  "description": "Annuaire des entreprises, Sirene, BODACC, Légifrance, Judilibre, BOFiP, adresses (Géoplateforme) et data.gouv.fr dans Claude.",
+  "long_description": "Connecte Claude aux API des administrations françaises.\n\n**Sans clé** : Recherche d'entreprises (DINUM), annonces commerciales du BODACC (DILA), BOFiP-Impôts en vigueur (DGFiP), géocodage et normalisation d'adresses (Géoplateforme IGN, BAN), catalogue et API tabulaire data.gouv.fr.\n\n**Avec clé** : Sirene 3.11 (clé INSEE, portail-api.insee.fr) ; Légifrance et Judilibre (identifiants OAuth d'une application PISTE, piste.gouv.fr).\n\nLes champs laissés vides désactivent simplement le module correspondant. Outil projet indépendant, non édité par les administrations concernées.",
   "author": {
     "name": "Khétys"
   },
@@ -21,6 +21,8 @@
     "bofip",
     "data.gouv",
     "entreprises",
+    "bodacc",
+    "adresse",
     "france"
   ],
   "server": {
@@ -101,6 +103,18 @@
     {
       "name": "datagouv_donnees_tabulaires",
       "description": "Lecture filtrée d'un fichier CSV/XLSX de data.gouv.fr"
+    },
+    {
+      "name": "bodacc_rechercher",
+      "description": "Annonces commerciales du BODACC (SIREN, famille, département, période)"
+    },
+    {
+      "name": "adresse_geocoder",
+      "description": "Géocodage et normalisation d'adresse, géocodage inverse, parcelles (Géoplateforme IGN)"
+    },
+    {
+      "name": "adresse_completer",
+      "description": "Suggestions d'adresses à partir d'une saisie partielle (Géoplateforme IGN)"
     },
     {
       "name": "sirene_unite_legale",

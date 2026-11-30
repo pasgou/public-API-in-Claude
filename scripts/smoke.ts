@@ -21,7 +21,7 @@ await client.connect(new StdioClientTransport({ command: "node", args: ["dist/in
 const { tools } = await client.listTools();
 const names = tools.map((t) => t.name);
 console.error("Outils :", names.join(", "));
-for (const t of ["apis_publiques_statut", "apis_publiques_identifiants", "entreprises_rechercher", "bofip_rechercher", "bofip_document", "datagouv_rechercher", "datagouv_donnees_tabulaires"]) {
+for (const t of ["apis_publiques_statut", "apis_publiques_identifiants", "entreprises_rechercher", "bofip_rechercher", "bofip_document", "datagouv_rechercher", "datagouv_donnees_tabulaires", "bodacc_rechercher", "adresse_geocoder", "adresse_completer"]) {
   assert.ok(names.includes(t), `outil manquant : ${t}`);
 }
 
@@ -69,6 +69,15 @@ if (dsId) {
   const rid = det?.match(/"id":"([0-9a-f-]{36})"[^}]*"format":"csv"/)?.[1];
   if (rid) await call("datagouv_donnees_tabulaires", { ressource_id: rid, par_page: 2 }, (t) => assert.match(t, /lignes/));
 }
+// BODACC : veille par critères, puis historique du SIREN obtenu (aucune entreprise nommée).
+const bod = await call("bodacc_rechercher", { famille: "collective", departement: "75", par_page: 1 }, (t) => assert.match(t, /"familleavis_lib":"Procédures collectives"/));
+const sirenBodacc = bod?.match(/"siren":\["(\d{9})"/)?.[1];
+if (sirenBodacc) await call("bodacc_rechercher", { siren: sirenBodacc, par_page: 3 }, (t) => assert.ok(t.includes(sirenBodacc)));
+// Adresses : bâtiment public (hôtel de ville), puis géocodage inverse du point obtenu.
+const geo = await call("adresse_geocoder", { q: "1 place de l'Hôtel de Ville 69001 Lyon", limite: 1 }, (t) => assert.match(t, /"citycode":"69381"/));
+const lon = geo?.match(/"lon":([\d.]+)/)?.[1], lat = geo?.match(/"lat":([\d.]+)/)?.[1];
+if (lon && lat) await call("adresse_geocoder", { lon: Number(lon), lat: Number(lat), limite: 1 }, (t) => assert.match(t, /"mode":"inverse"/));
+await call("adresse_completer", { texte: "place de l'hotel de ville", departement: "69", limite: 2 }, (t) => assert.match(t, /"zipcode":"69\d{3}"/));
 if (process.env.INSEE_API_KEY) {
   if (siren) await call("sirene_unite_legale", { siren }, (t) => assert.ok(t.includes(`"siren":"${siren}"`)));
 } else await sansCle("sirene_unite_legale", { siren: siren ?? "000000000" });

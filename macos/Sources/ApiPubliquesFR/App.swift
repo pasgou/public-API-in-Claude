@@ -240,7 +240,7 @@ struct EcranPrincipal: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             TitreEcran(texte: "Sources officielles dans Claude")
-            Text("Légifrance, Judilibre, BOFiP, Sirene, Annuaire des entreprises et data.gouv.fr. Vos identifiants restent dans le trousseau de ce Mac ; Claude Desktop et Claude Code les utilisent tous deux.")
+            Text("Légifrance, Judilibre, BOFiP, Sirene, Annuaire des entreprises, BODACC, adresses (Géoplateforme) et data.gouv.fr. Vos identifiants restent dans le trousseau de ce Mac ; Claude Desktop et Claude Code les utilisent tous deux.")
                 .font(.callout)
                 .foregroundStyle(Charte.gris)
                 .fixedSize(horizontal: false, vertical: true)

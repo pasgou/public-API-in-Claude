@@ -8,6 +8,8 @@ export function modules(c: Credentials) {
     { module: "Recherche d'entreprises", outils: "entreprises_*", actif: true, acces: "libre" },
     { module: "BOFiP-Impôts", outils: "bofip_*", actif: true, acces: "libre" },
     { module: "data.gouv.fr", outils: "datagouv_*", actif: true, acces: "libre" },
+    { module: "BODACC", outils: "bodacc_*", actif: true, acces: "libre" },
+    { module: "Adresses (Géoplateforme IGN)", outils: "adresse_*", actif: true, acces: "libre" },
     {
       module: "Sirene (INSEE)",
       outils: "sirene_*",

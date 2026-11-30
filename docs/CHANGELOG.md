@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 0.6.0 – 30/11/2026
+
+- Nouveau module BODACC (DILA), sans clé : `bodacc_rechercher` — annonces commerciales depuis 2008 par SIREN, famille (créations, modifications, radiations, ventes, procédures collectives, conciliations, dépôts des comptes), bulletin, département, période ou identifiant ; texte structuré de l'annonce et lien bodacc.fr. Licence Ouverte 2.0, paternité « bodacc.fr/DILA ».
+- Nouveau module Adresses (Géoplateforme IGN), sans clé : `adresse_geocoder` (normalisation et géocodage d'adresses de la Base Adresse Nationale avec score, géocodage inverse, lieux, parcelles cadastrales) et `adresse_completer` (suggestions à partir d'une saisie partielle).
+- 25 outils (24 d'API). **Organisations : régler la permission des trois nouveaux outils.**
+
 ## 0.5.0 – 30/11/2026
 
 - Application Mac « API publiques françaises » (`api-publiques-fr-<version>-macos.pkg`, universelle, macOS 13+) : branchement automatique de Claude Desktop et Claude Code au premier lancement, page de connexion à onglets dans le navigateur, test des identifiants, état de chaque source, guide intégré, retrait du connecteur. Moteur Node.js embarqué (`moteur api …`, réponses JSON). Paquet non signé pour l'instant (essais).
