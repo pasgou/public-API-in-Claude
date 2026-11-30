@@ -25,10 +25,10 @@ code{background:var(--creme);padding:1px 5px;border-radius:4px}
 <header><img src="../logo.png" alt="Khétys"><span class="baseline">Éveil et Formation à la Gestion d'Entreprise</span></header>
 <div class="filet"></div>
 <h1>API publiques françaises — guide d'utilisation</h1>
-<p>L'application branche Claude Desktop et Claude Code sur onze sources officielles : Légifrance, Judilibre, BOFiP-Impôts, Sirene (INSEE), l'Annuaire des entreprises, le BODACC, le BOAMP, les ratios financiers des comptes déposés (BCE/INPI), les adresses de la Géoplateforme (IGN), l'annuaire de l'administration et data.gouv.fr. Claude cite chaque réponse avec l'identifiant de la source (article, BOI, numéro de pourvoi, SIREN, annonce BODACC) et sa date de version.</p>
+<p>L'application branche Claude Desktop et Claude Code sur douze sources officielles : Légifrance, Judilibre, BOFiP-Impôts, Sirene (INSEE), l'Annuaire des entreprises, le BODACC, le BOAMP, les ratios financiers des comptes déposés (BCE/INPI), les indices de l'INSEE (ILC, ILAT, IRL, ICC, IPC, SMIC), les adresses de la Géoplateforme (IGN), l'annuaire de l'administration et data.gouv.fr. Claude cite chaque réponse avec l'identifiant de la source (article, BOI, numéro de pourvoi, SIREN, annonce BODACC) et sa date de version.</p>
 
 <h2>Premier lancement</h2>
-<p>L'application déclare le connecteur dans Claude Desktop, et dans Claude Code s'il est installé, avec une copie de sauvegarde de la configuration. Quittez puis rouvrez Claude Desktop : le connecteur « api-publiques-fr » apparaît. Les sources sans clé (Annuaire des entreprises, BODACC, BOAMP, ratios financiers, BOFiP, adresses, annuaire de l'administration, data.gouv.fr) fonctionnent aussitôt.</p>
+<p>L'application déclare le connecteur dans Claude Desktop, et dans Claude Code s'il est installé, avec une copie de sauvegarde de la configuration. Quittez puis rouvrez Claude Desktop : le connecteur « api-publiques-fr » apparaît. Les sources sans clé (Annuaire des entreprises, BODACC, BOAMP, ratios financiers, indices INSEE, BOFiP, adresses, annuaire de l'administration, data.gouv.fr) fonctionnent aussitôt.</p>
 
 <h2>Enregistrer vos identifiants</h2>
 <p>Cliquez sur <b>Gérer mes identifiants…</b> : la page de connexion s'ouvre dans votre navigateur, avec un onglet par administration. Saisissez vos clés, cliquez sur <b>Tester les identifiants</b>, puis sur <b>Enregistrer dans le trousseau</b>. Elles sont rangées une seule fois dans le trousseau du Mac, et Claude Desktop comme Claude Code les utilisent.</p>
@@ -48,6 +48,7 @@ code{background:var(--creme);padding:1px 5px;border-radius:4px}
 <li>« Donne les ratios financiers des trois derniers exercices du SIREN 123 456 789. »</li>
 <li>« Quel est le SIE et le greffe compétents pour une entreprise à Ambérieu-en-Bugey ? »</li>
 <li>« Liste les appels d'offres ouverts en expertise comptable. »</li>
+<li>« Quel est le dernier ILC publié et sa date de parution au Journal officiel ? »</li>
 <li>« Vérifie et normalise cette adresse : 20 av de Ségur, Paris. »</li>
 <li>« Liste les décisions récentes de la Cour de cassation sur le devoir de conseil de l'expert-comptable. »</li>
 </ul>

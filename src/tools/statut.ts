@@ -13,6 +13,7 @@ export function modules(c: Credentials) {
     { module: "Ratios financiers (BCE/INPI)", outils: "finances_ratios", actif: true, acces: "libre" },
     { module: "Annuaire de l'administration", outils: "administration_competente", actif: true, acces: "libre" },
     { module: "BOAMP (marchés publics)", outils: "boamp_*", actif: true, acces: "libre" },
+    { module: "Indices INSEE (séries chronologiques)", outils: "insee_indice", actif: true, acces: "libre" },
     {
       module: "Sirene (INSEE)",
       outils: "sirene_*",

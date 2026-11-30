@@ -4,6 +4,7 @@ import { registerAdresse } from "./tools/adresse.js";
 import { registerAnnuaire } from "./tools/annuaire.js";
 import { registerBoamp } from "./tools/boamp.js";
 import { registerFinances } from "./tools/finances.js";
+import { registerInsee } from "./tools/insee.js";
 import { registerBodacc } from "./tools/bodacc.js";
 import { registerBofip } from "./tools/bofip.js";
 import { registerDatagouv } from "./tools/datagouv.js";
@@ -14,7 +15,7 @@ import { registerSirene } from "./tools/sirene.js";
 import { registerIdentifiantsLocal } from "./local/outil-identifiants.js";
 import { registerIdentifiants, registerStatut } from "./tools/statut.js";
 
-export const VERSION = "0.7.0";
+export const VERSION = "0.8.0";
 
 /** Une instance par connexion stdio ou par requête HTTP, avec les identifiants de l'utilisateur concerné. */
 /**
@@ -27,7 +28,7 @@ export function createServer(creds: Credentials, opts: { allModules?: boolean; i
     { name: "api-publiques-fr", version: VERSION },
     {
       instructions:
-        "Sources officielles françaises. Citer systématiquement la source renvoyée (identifiant BOI, LEGIARTI/LEGITEXT, ECLI ou n° de pourvoi, SIREN, annonce BODACC, avis BOAMP) avec sa date de version. " +
+        "Sources officielles françaises. Citer systématiquement la source renvoyée (identifiant BOI, LEGIARTI/LEGITEXT, ECLI ou n° de pourvoi, SIREN, annonce BODACC, avis BOAMP, idbank et date JO des indices INSEE) avec sa date de version. " +
         "Ne jamais compléter une référence absente des résultats. Si un module attendu manque, appeler apis_publiques_statut.",
     },
   );
@@ -42,6 +43,7 @@ export function createServer(creds: Credentials, opts: { allModules?: boolean; i
   registerFinances(server);
   registerAnnuaire(server);
   registerBoamp(server);
+  registerInsee(server);
   if (opts.allModules || hasInsee(creds)) registerSirene(server, creds);
   if (opts.allModules || hasPiste(creds)) {
     registerLegifrance(server, creds);

@@ -11,6 +11,7 @@ Serveur MCP qui donne à Claude un accès direct aux API des administrations fra
 | Ratios financiers | DGE – jeu `ratios_inpi_bce`, data.economie.gouv.fr (comptes déposés au RNCS/INPI) | libre (Licence Ouverte 2.0) | `finances_ratios` |
 | Annuaire de l'administration | DILA – api-lannuaire.service-public.gouv.fr (Opendatasoft v2.1) | libre (Licence Ouverte 2.0) | `administration_competente` |
 | BOAMP | DILA – jeu `boamp`, boamp-datadila.opendatasoft.com | libre (Licence Ouverte 2.0) | `boamp_rechercher` |
+| Indices INSEE | INSEE – API Séries chronologiques (BDM), api.insee.fr/series/BDM | libre (30 req/min, citation « Insee, BDM/… ») | `insee_indice` |
 | data.gouv.fr | Catalogue v1 + API tabulaire | libre | `datagouv_rechercher`, `datagouv_jeu_de_donnees`, `datagouv_donnees_tabulaires` |
 | Sirene 3.11 | INSEE – api.insee.fr | clé INSEE (30 req/min) | `sirene_unite_legale`, `sirene_etablissement`, `sirene_rechercher`, `sirene_successions` |
 | Légifrance | DILA via PISTE | OAuth2 PISTE | `legifrance_rechercher`, `legifrance_article`, `legifrance_consulter`, `legifrance_table_matieres`, `legifrance_lister_codes`, `legifrance_convention_collective` |

@@ -1,5 +1,10 @@
 # Journal des versions
 
+## 0.8.0 – 30/11/2026
+
+- `insee_indice` (sans clé) : indices et séries de l'INSEE (API Séries chronologiques, BDM) — ILC, ILAT, IRL (métropole, Corse, outre-mer), ICC, IPC, SMIC, ou toute série par idbank ; date de parution au JO, valeurs provisoires signalées, citation au format exigé par l'INSEE.
+- 29 outils (28 d'API). **Organisations : régler la permission du nouvel outil.**
+
 ## 0.7.0 – 30/11/2026
 
 - `finances_ratios` (sans clé) : ratios financiers par exercice calculés par l'État sur les comptes déposés (jeu Ratios BCE/INPI de la DGE) — CA, EBE, résultat net, endettement, liquidité, BFR, délais clients et fournisseurs ; type de bilan, confidentialité ; formules officielles sur demande.

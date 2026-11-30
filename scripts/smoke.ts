@@ -21,7 +21,7 @@ await client.connect(new StdioClientTransport({ command: "node", args: ["dist/in
 const { tools } = await client.listTools();
 const names = tools.map((t) => t.name);
 console.error("Outils :", names.join(", "));
-for (const t of ["apis_publiques_statut", "apis_publiques_identifiants", "entreprises_rechercher", "bofip_rechercher", "bofip_document", "datagouv_rechercher", "datagouv_donnees_tabulaires", "bodacc_rechercher", "adresse_geocoder", "adresse_completer", "finances_ratios", "administration_competente", "boamp_rechercher"]) {
+for (const t of ["apis_publiques_statut", "apis_publiques_identifiants", "entreprises_rechercher", "bofip_rechercher", "bofip_document", "datagouv_rechercher", "datagouv_donnees_tabulaires", "bodacc_rechercher", "adresse_geocoder", "adresse_completer", "finances_ratios", "administration_competente", "boamp_rechercher", "insee_indice"]) {
   assert.ok(names.includes(t), `outil manquant : ${t}`);
 }
 
@@ -82,6 +82,7 @@ await call("adresse_completer", { texte: "place de l'hotel de ville", departemen
 if (sirenBodacc) await call("finances_ratios", { siren: sirenBodacc, exercices: 2 }, (t) => assert.match(t, /"exercices"/));
 await call("administration_competente", { code_insee: "69381", types: ["sie", "tae"] }, (t) => assert.match(t, /Service des impôts des entreprises/));
 await call("boamp_rechercher", { nature: "avis", ouverts: true, type_marche: "SERVICES", par_page: 2 }, (t) => assert.match(t, /"idweb"/));
+await call("insee_indice", { indices: ["ILC", "IRL"], dernieres: 1 }, (t) => assert.match(t, /"date_jo":"\d{4}-\d{2}-\d{2}"/));
 if (process.env.INSEE_API_KEY) {
   if (siren) await call("sirene_unite_legale", { siren }, (t) => assert.ok(t.includes(`"siren":"${siren}"`)));
 } else await sansCle("sirene_unite_legale", { siren: siren ?? "000000000" });

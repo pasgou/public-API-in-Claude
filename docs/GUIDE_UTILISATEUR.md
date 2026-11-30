@@ -10,7 +10,7 @@ L'intérêt : chaque réponse s'appuie sur la source elle-même, avec son identi
 
 ## Modules disponibles
 
-Huit modules fonctionnent sans clé ; Sirene, Légifrance et Judilibre exigent des identifiants (section suivante).
+Neuf modules fonctionnent sans clé ; Sirene, Légifrance et Judilibre exigent des identifiants (section suivante).
 
 | Module | Contenu | Outils | Accès |
 | --- | --- | --- | --- |
@@ -24,6 +24,7 @@ Huit modules fonctionnent sans clé ; Sirene, Légifrance et Judilibre exigent d
 | Ratios financiers (BCE/INPI) | Ratios par exercice calculés sur les comptes déposés : CA, EBE, résultat net, endettement, liquidité, BFR, délais clients et fournisseurs ; formules officielles sur demande | `finances_ratios` | Libre |
 | Annuaire de l'administration | SIE, Urssaf, greffe, tribunaux, prud'hommes, CCI, chambre de métiers compétents pour une commune, avec coordonnées et horaires | `administration_competente` | Libre |
 | BOAMP | Marchés publics : avis d'appel à la concurrence (avec date limite) et résultats (attributaires) | `boamp_rechercher` | Libre |
+| Indices INSEE | ILC, ILAT, IRL (métropole, Corse, outre-mer), ICC, indice des prix à la consommation, SMIC ; toute série de la BDM par idbank ; date de parution au JO, valeurs provisoires signalées | `insee_indice` | Libre |
 | data.gouv.fr | Catalogue des jeux de données et API publiques, lecture des fichiers tabulaires | `datagouv_rechercher`, `datagouv_jeu_de_donnees`, `datagouv_donnees_tabulaires` | Libre |
 
 L'outil `apis_publiques_statut` indique à tout moment quels modules sont actifs.
@@ -61,7 +62,7 @@ Les identifiants OAuth existants restent valables après une souscription ajout�
 
 - **Ajout :** un propriétaire de l'organisation ajoute le connecteur une fois (`https://mcp-api-publique.khetys.com/mcp`), pour toute l'organisation.
 - **Connexion personnelle :** chaque membre clique ensuite sur « Connecter » et saisit ses propres clés INSEE et PISTE, toutes facultatives, sur la page de connexion Khétys. Les clés d'un membre ne sont jamais partagées avec les autres.
-- **Restrictions par outil (administrateur) :** l'onglet « Restrictions d'autorisation des outils » demande à l'administrateur de se connecter lui-même, pour que Claude puisse lire la liste des outils. Cette connexion est personnelle, comme celle des membres. Les 28 outils (les 27 outils d'API et `apis_publiques_identifiants`) sont toujours listés, avec ou sans clés : l'administrateur peut régler les autorisations de chaque outil même sans clé INSEE ou PISTE.
+- **Restrictions par outil (administrateur) :** l'onglet « Restrictions d'autorisation des outils » demande à l'administrateur de se connecter lui-même, pour que Claude puisse lire la liste des outils. Cette connexion est personnelle, comme celle des membres. Les 29 outils (les 28 outils d'API et `apis_publiques_identifiants`) sont toujours listés, avec ou sans clés : l'administrateur peut régler les autorisations de chaque outil même sans clé INSEE ou PISTE.
 - **Connexion à la demande :** les outils libres (Annuaire des entreprises, BOFiP, data.gouv.fr) fonctionnent sans connexion. Le premier appel d'un outil Sirene, Légifrance ou Judilibre fait apparaître un bouton « Connect » dans la conversation ; après saisie des clés, Claude rejoue l'appel. Si le connecteur est ajouté avec l'option de connexion à la demande (« Sign in when needed ») quand Claude la propose, aucune connexion n'est demandée à l'avance.
 - **Stockage des clés :** aucun sur le serveur. Elles sont chiffrées (AES-256-GCM) dans les jetons de connexion que Claude conserve pour le compte du membre ; seul le serveur Khétys peut les déchiffrer, au moment de chaque appel. La connexion se renouvelle automatiquement jusqu'à 90 jours sans utilisation.
 - **Ajouter, changer ou retirer une clé :** demander à Claude « modifie mes identifiants API publiques ». L'outil `apis_publiques_identifiants` rouvre la page de connexion, sans déconnecter le connecteur. La case « Mémoriser mes clés sur ce navigateur » préremplit le formulaire, ce qui évite de ressaisir les autres clés. Les clés sont alors conservées chiffrées dans un cookie de ce navigateur pendant 90 jours ; à éviter sur un poste partagé. Révoquer la clé sur le portail INSEE ou PISTE coupe aussi l'accès.

@@ -18,9 +18,12 @@
 
 - Ratios financiers BCE/INPI, annuaire de l'administration (compétence géographique) et BOAMP, sans clé : 27 outils d'API sur 11 sources.
 
+## Fait (0.8.0)
+
+- Indices INSEE (API Séries chronologiques) : 28 outils d'API sur 12 sources.
+
 ## À faire
 
-- Séries INSEE (BDM, `https://api.insee.fr/series/BDM`, sans clé, 30 appels/min selon les CGU, SDMX-ML) : ILC, ILAT, IRL, ICC, IPC, SMIC — idbanks vérifiés le 30/11/2026 ; citation « Insee, BDM/<regroupement>, date d'extraction ».
 - RNE INPI (compte DATA INPI) : dirigeants, capital, actes, comptes détaillés — documentation à lire.
 - Annuaire de facturation électronique / Chorus Pro (PISTE) — documentation attendue.
 
