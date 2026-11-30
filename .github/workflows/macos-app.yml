@@ -48,7 +48,7 @@ jobs:
           shasum -a 256 "$F" | sed 's#dist/##' > "$F.sha256"
           echo "file=$F" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: api-publiques-fr-macos-pkg
           path: dist/api-publiques-fr-*-macos.pkg*
