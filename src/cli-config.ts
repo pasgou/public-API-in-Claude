@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * Configuration des identifiants du connecteur local dans le trousseau du système.
- *   api-publiques-fr-config            assistant (saisie masquée ; Entrée = conserver, « - » = supprimer)
+ *   api-publiques-fr-config            page de connexion dans le navigateur (onglets par administration)
+ *   api-publiques-fr-config terminal   assistant dans le Terminal (saisie masquée ; Entrée = conserver, « - » = supprimer)
  *   api-publiques-fr-config afficher   état des identifiants (valeurs masquées) et leur source
  *   api-publiques-fr-config tester     test réel de chaque module
  *   api-publiques-fr-config supprimer  efface toutes les entrées du trousseau
@@ -10,6 +11,7 @@ import { createInterface } from "node:readline";
 import { credentialsFromEnv } from "./config.js";
 import { checkCredentials } from "./remote/check.js";
 import { ACCOUNTS, type Field, keychainAvailable, localCredentials, readField, writeField } from "./keychain.js";
+import { demarrerPageLocale } from "./local/page-locale.js";
 
 const mask = (v?: string) => (v ? `…${v.slice(-4)}` : "non renseigné");
 
@@ -76,10 +78,18 @@ async function purge() {
   console.log("Entrées du trousseau supprimées.");
 }
 
-const cmd = process.argv[2] ?? "definir";
-const actions: Record<string, () => Promise<void>> = { definir: wizard, afficher: show, tester: test, supprimer: purge };
+async function page() {
+  const { url, fermee } = await demarrerPageLocale();
+  console.log(`Page de connexion ouverte dans le navigateur (valable 5 minutes) :\n  ${url}`);
+  const issue = await fermee;
+  console.log(issue === "enregistre" ? "Identifiants enregistrés dans le trousseau." : issue === "annule" ? "Aucune modification." : "Délai dépassé : relancer la commande.");
+  if (issue === "enregistre") await show();
+}
+
+const cmd = process.argv[2] ?? "page";
+const actions: Record<string, () => Promise<void>> = { page, terminal: wizard, definir: wizard, afficher: show, tester: test, supprimer: purge };
 if (!actions[cmd]) {
-  console.error("Usage : api-publiques-fr-config [definir|afficher|tester|supprimer]");
+  console.error("Usage : api-publiques-fr-config [page|terminal|afficher|tester|supprimer]");
   process.exit(2);
 }
 await actions[cmd]();

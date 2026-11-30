@@ -40,7 +40,7 @@ code,.url{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.9re
 .url{display:block;padding:10px 12px;margin:8px 0}a{color:var(--ancre)}ol{padding-left:20px}
 .onglets{margin:16px 0}.onglets>input[type=radio]{position:absolute;opacity:0;pointer-events:none}
 .barre{display:flex;flex-wrap:wrap;gap:4px;border-bottom:2px solid var(--ancre)}
-.barre label{margin:0;padding:10px 14px;border:1px solid var(--ligne);border-bottom:none;border-radius:4px 4px 0 0;cursor:pointer;background:#fff;color:var(--encre)}
+.barre label{margin:0;padding:8px 12px;font-size:.95rem;border:1px solid var(--ligne);border-bottom:none;border-radius:4px 4px 0 0;cursor:pointer;background:#fff;color:var(--encre)}
 .panneau{display:none;border:1px solid var(--ligne);border-top:none;padding:20px;background:#fff}
 #t-insee:checked~.barre label[for=t-insee],#t-piste:checked~.barre label[for=t-piste],#t-libres:checked~.barre label[for=t-libres],#t-stockage:checked~.barre label[for=t-stockage]{background:var(--ancre);color:#fff;border-color:var(--ancre)}
 #t-insee:focus-visible~.barre label[for=t-insee],#t-piste:focus-visible~.barre label[for=t-piste],#t-libres:focus-visible~.barre label[for=t-libres],#t-stockage:focus-visible~.barre label[for=t-stockage]{outline:2px solid var(--accent);outline-offset:2px}
@@ -51,13 +51,13 @@ label[for^=t-] .puce{border:1px solid currentColor}
 footer{color:var(--gris);font-size:.8rem;margin-top:40px;text-align:center}footer b{color:var(--ancre)}
 `;
 
-const layout = (title: string, body: string) => `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+const layout = (title: string, body: string, note = "Les identifiants saisis sont chiffrés dans vos jetons de connexion ; le serveur ne les conserve pas.") => `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><link rel="icon" href="/static/logo-khetys.png"><title>${esc(title)}</title><style>${CSS}</style></head><body>
 <div class="vague-haut"></div><div class="vague-bas"></div><div class="page">
 <header><a href="/"><img src="/static/logo-khetys.png" alt="Khétys"></a><div class="baseline">Éveil et Formation à la Gestion d'Entreprise</div></header><div class="filet"></div>
 <main>${body}</main>
 <footer><p>Service proposé par <b>Khétys</b> · <a href="https://www.khetys.com" rel="noopener">khetys.com</a> · <a href="https://github.com/pasgou/public-API-in-Claude" rel="noopener">code source</a></p>
-<p>Outil indépendant, non édité par les administrations concernées. Les identifiants saisis sont chiffrés dans vos jetons de connexion ; le serveur ne les conserve pas.</p></footer>
+<p>Outil indépendant, non édité par les administrations concernées. ${note}</p></footer>
 </div></body></html>`;
 
 const MODULES = `<table><tr><th>Module</th><th>Accès</th></tr>
@@ -85,7 +85,10 @@ type Onglet = "insee" | "piste" | "libres" | "stockage";
 export function authorizePage(o: {
   form: string; client: string; values?: Credentials; checks?: Check[]; error?: string;
   remember?: boolean; requested?: string[]; prefilled?: boolean;
+  /** local = page servie par le serveur local (Claude Desktop, Claude Code) : enregistrement dans le trousseau. */
+  mode?: "distant" | "local"; action?: string;
 }) {
+  const local = o.mode === "local";
   const v = o.values ?? {};
   const fin = (x?: string) => (x ? `…${esc(x.slice(-4))}` : "");
   const modulesDe: Record<"insee" | "piste", string[]> = { insee: ["Sirene"], piste: ["PISTE", "Légifrance", "Judilibre"] };
@@ -111,15 +114,19 @@ export function authorizePage(o: {
   const ouvert: Onglet = niveau("piste") === "error" && niveau("insee") !== "error" ? "piste" : "insee";
   const radio = (id: Onglet) => `<input type="radio" name="onglet" id="t-${id}"${ouvert === id ? " checked" : ""}>`;
 
-  const etat = o.checks || o.error ? "" : o.prefilled
+  const etat = o.checks || o.error ? "" : local
+    ? `<div class="card"><p style="margin:0">${o.prefilled ? "Identifiants actuellement enregistrés dans le trousseau, préremplis. Modifiez seulement ce qui change ; un champ vidé retire la clé correspondante." : "Aucun identifiant enregistré dans le trousseau de cet ordinateur."}</p></div>`
+    : o.prefilled
     ? `<div class="card"><p style="margin:0">Identifiants de votre dernière connexion sur ce navigateur, préremplis. Modifiez seulement ce qui change ; un champ vidé retire la clé correspondante.</p></div>`
     : `<div class="card"><p style="margin:0">Ce navigateur ne conserve pas d'identifiants d'une connexion précédente. Si vous en aviez déjà enregistré, ressaisissez tous ceux à conserver : un champ laissé vide retire la clé correspondante.</p></div>`;
 
   return layout(
     "Connexion – API publiques françaises",
-    `<h1>Connexion</h1><p class="sub">Demande d'accès de <b>${esc(o.client)}</b> au serveur « API publiques françaises ». Chaque administration a son onglet ; tous les identifiants sont facultatifs.</p>
+    `<h1>Connexion</h1><p class="sub">${local
+      ? "Identifiants du connecteur local « API publiques françaises », communs à Claude Desktop et Claude Code."
+      : `Demande d'accès de <b>${esc(o.client)}</b> au serveur « API publiques françaises ».`} Chaque administration a son onglet ; tous les identifiants sont facultatifs.</p>
 ${o.error ? `<div class="card err">${esc(o.error)}</div>` : ""}${etat}
-<form method="post" action="/authorize"><input type="hidden" name="form" value="${esc(o.form)}">
+<form method="post" action="${esc(o.action ?? "/authorize")}"><input type="hidden" name="form" value="${esc(o.form)}">
 <div class="onglets">${radio("insee")}${radio("piste")}${radio("libres")}${radio("stockage")}
 <div class="barre" role="tablist">
 <label for="t-insee">INSEE · Sirene ${puce("insee", v.inseeApiKey)}</label>
@@ -140,17 +147,24 @@ ${o.error ? `<div class="card err">${esc(o.error)}</div>` : ""}${etat}
 <tr><td>Annuaire des entreprises</td><td>DINUM</td></tr><tr><td>BOFiP-Impôts</td><td>DGFiP</td></tr><tr><td>data.gouv.fr</td><td>DINUM</td></tr></table>
 <p class="hint">Aucun identifiant : ces outils fonctionnent même sans connexion.</p></div>
 <div class="panneau p-stockage"><h2 style="margin-top:0">Où sont conservées vos clés ?</h2>
-<p>Nulle part sur ce serveur. Elles sont chiffrées (AES-256-GCM) dans les jetons de connexion que ce serveur remet à Claude, qui les conserve pour votre seul compte ; seul ce serveur peut les déchiffrer, au moment de chaque appel. Le connecteur fonctionne ainsi sur le web, Claude Desktop, mobile et Cowork sans nouvelle saisie.</p>
+${local ? `<p>Dans le trousseau de cet ordinateur (Keychain sur macOS, gestionnaire d'identifiants sur Windows, Secret Service sous Linux), sous le service « api-publiques-fr ». Claude Desktop et Claude Code les y lisent ; elles ne quittent l'ordinateur que vers l'administration concernée, à chaque appel.</p>
+<p class="hint" style="margin:0">Pour les modifier plus tard : demander à Claude « modifie mes identifiants API publiques », ou lancer api-publiques-fr-config.</p></div>` : `<p>Nulle part sur ce serveur. Elles sont chiffrées (AES-256-GCM) dans les jetons de connexion que ce serveur remet à Claude, qui les conserve pour votre seul compte ; seul ce serveur peut les déchiffrer, au moment de chaque appel. Le connecteur fonctionne ainsi sur le web, Claude Desktop, mobile et Cowork sans nouvelle saisie.</p>
 <p>Pour ajouter ou changer une clé : demander à Claude « modifie mes identifiants API publiques ». Pour retirer l'accès : déconnecter le connecteur dans Claude, ou révoquer la clé sur le portail de l'administration.</p>
-<p class="hint" style="margin:0">Organisation (Team, Enterprise) : chaque membre a sa propre connexion et ses propres clés.</p></div>
+<p class="hint" style="margin:0">Organisation (Team, Enterprise) : chaque membre a sa propre connexion et ses propres clés.</p></div>`}
 </div>
-<div class="card"><div class="row" style="margin-top:0"><input id="rem" name="remember" type="checkbox"${o.remember ? " checked" : ""}><label for="rem">Mémoriser mes clés sur ce navigateur (90 jours)</label></div>
-<p class="hint">Sans cette case, les clés restent chiffrées dans un cookie de ce navigateur jusqu'à sa fermeture, pour préremplir ce formulaire. À éviter sur un poste partagé.</p></div>
-<div class="actions"><button class="primary" name="action" value="autoriser">Autoriser</button><button name="action" value="tester">Tester les identifiants</button><button class="link" name="action" value="refuser" formnovalidate>Refuser</button></div>
+${local ? "" : `<div class="card"><div class="row" style="margin-top:0"><input id="rem" name="remember" type="checkbox"${o.remember ? " checked" : ""}><label for="rem">Mémoriser mes clés sur ce navigateur (90 jours)</label></div>
+<p class="hint">Sans cette case, les clés restent chiffrées dans un cookie de ce navigateur jusqu'à sa fermeture, pour préremplir ce formulaire. À éviter sur un poste partagé.</p></div>`}
+<div class="actions"><button class="primary" name="action" value="autoriser">${local ? "Enregistrer dans le trousseau" : "Autoriser"}</button><button name="action" value="tester">Tester les identifiants</button><button class="link" name="action" value="refuser" formnovalidate>${local ? "Annuler" : "Refuser"}</button></div>
 </form>`,
+    local ? "Les identifiants restent dans le trousseau de cet ordinateur." : undefined,
   );
 }
 
 export function errorPage(message: string) {
   return layout("Erreur – API publiques françaises", `<h1>Connexion impossible</h1><div class="card err">${esc(message)}</div>`);
+}
+
+/** Page de fin pour la page locale (enregistrement ou annulation). */
+export function messagePage(titre: string, message: string) {
+  return layout(titre, `<h1>${esc(titre)}</h1><div class="card"><p style="margin:0">${esc(message)}</p></div>`, "Les identifiants restent dans le trousseau de cet ordinateur.");
 }

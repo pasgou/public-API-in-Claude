@@ -105,7 +105,7 @@ say "$STATE"
 [ "$OS" = linux ] && case "$STATE" in *indisponible*) say "Linux : installez gnome-keyring ou KWallet (Secret Service) pour stocker les clés." ;; esac
 say ""
 say "Ensuite :"
-say "  1. Enregistrez vos clés INSEE et PISTE (facultatives) dans le trousseau, une seule fois :"
+say "  1. Enregistrez vos clés INSEE et PISTE (facultatives) dans le trousseau, une seule fois ; la page de connexion s'ouvre dans le navigateur :"
 say "         $BIN_DIR/api-publiques-fr-config"
 say "  2. Quittez puis rouvrez Claude Desktop (et Claude Code)."
 say "  3. Demandez à Claude : « Quel est l'état des API publiques ? »"

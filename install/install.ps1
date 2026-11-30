@@ -101,7 +101,7 @@ Write-Host "Installation terminée (Node.js $(& $node --version), serveur $versi
 Write-Host $state
 Write-Host ''
 Write-Host 'Ensuite :'
-Write-Host '  1. Enregistrez vos clés INSEE et PISTE (facultatives) une seule fois, dans une nouvelle fenêtre PowerShell :'
+Write-Host '  1. Enregistrez vos clés INSEE et PISTE (facultatives) une seule fois, dans une nouvelle fenêtre PowerShell (la page de connexion s''ouvre dans le navigateur) :'
 Write-Host '         api-publiques-fr-config'
 Write-Host '  2. Quittez Claude Desktop (icône près de l''horloge > Quitter), puis rouvrez-le.'
 Write-Host '  3. Demandez à Claude : « Quel est l''état des API publiques ? »'

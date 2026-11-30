@@ -21,7 +21,7 @@ await client.connect(new StdioClientTransport({ command: "node", args: ["dist/in
 const { tools } = await client.listTools();
 const names = tools.map((t) => t.name);
 console.error("Outils :", names.join(", "));
-for (const t of ["apis_publiques_statut", "entreprises_rechercher", "bofip_rechercher", "bofip_document", "datagouv_rechercher", "datagouv_donnees_tabulaires"]) {
+for (const t of ["apis_publiques_statut", "apis_publiques_identifiants", "entreprises_rechercher", "bofip_rechercher", "bofip_document", "datagouv_rechercher", "datagouv_donnees_tabulaires"]) {
   assert.ok(names.includes(t), `outil manquant : ${t}`);
 }
 
@@ -41,6 +41,19 @@ async function call(name: string, args: Record<string, unknown>, check?: (text: 
   return text;
 }
 
+/** Sans clé : l'outil est listé et renvoie une erreur qui indique comment saisir la clé. */
+async function sansCle(name: string, args: Record<string, unknown>) {
+  const r = await client.callTool({ name, arguments: args });
+  const text = (r.content as Array<{ text?: string }>).map((c) => c.text ?? "").join("");
+  try {
+    assert.ok(r.isError && text.includes("apis_publiques_identifiants"), text.slice(0, 200));
+    console.error(`✓ ${name} sans clé : message de saisie`);
+  } catch (e) {
+    failures++;
+    console.error(`✗ ${name} : ${(e as Error).message}`);
+  }
+}
+
 await call("apis_publiques_statut", {});
 // Recherche par critères (aucune entreprise nommée) ; le SIREN obtenu sert au test Sirene.
 const ent = await call("entreprises_rechercher", { activite_principale: "69.20Z", departement: "75", par_page: 2, minimal: true }, (t) => assert.match(t, /"siren"/));
@@ -56,9 +69,13 @@ if (dsId) {
   const rid = det?.match(/"id":"([0-9a-f-]{36})"[^}]*"format":"csv"/)?.[1];
   if (rid) await call("datagouv_donnees_tabulaires", { ressource_id: rid, par_page: 2 }, (t) => assert.match(t, /lignes/));
 }
-if (siren) await call("sirene_unite_legale", { siren }, (t) => assert.ok(t.includes(`"siren":"${siren}"`)));
-await call("legifrance_lister_codes", { nom: "impôts" }, (t) => assert.match(t, /LEGITEXT/));
-await call("judilibre_taxonomie", { id: "jurisdiction" });
+if (process.env.INSEE_API_KEY) {
+  if (siren) await call("sirene_unite_legale", { siren }, (t) => assert.ok(t.includes(`"siren":"${siren}"`)));
+} else await sansCle("sirene_unite_legale", { siren: siren ?? "000000000" });
+if (process.env.PISTE_CLIENT_ID) {
+  await call("legifrance_lister_codes", { nom: "impôts" }, (t) => assert.match(t, /LEGITEXT/));
+  await call("judilibre_taxonomie", { id: "jurisdiction" });
+} else await sansCle("legifrance_lister_codes", {});
 
 // Une entrée invalide doit revenir en erreur lisible par le modèle.
 const bad = await client.callTool({ name: "entreprises_rechercher", arguments: { par_page: 99 } });

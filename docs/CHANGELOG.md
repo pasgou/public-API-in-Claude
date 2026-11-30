@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 0.4.0 – 30/11/2026
+
+- Connecteur local (Claude Desktop, Claude Code) : page de connexion dans le navigateur, même présentation à onglets que le connecteur distant (INSEE, PISTE, sans clé, stockage), servie sur 127.0.0.1 (port aléatoire, jeton, 5 minutes) ; enregistrement dans le trousseau. Ouverte par `api-publiques-fr-config` ou depuis Claude avec l'outil `apis_publiques_identifiants` ; les clés s'appliquent sans redémarrer Claude. Saisie dans le Terminal : `api-publiques-fr-config terminal`.
+- Connecteur local : tous les outils sont listés ; un outil sans sa clé indique comment la saisir.
+- Connecteur distant : page de connexion à onglets par administration.
+
 ## 0.3.2 – 29/11/2026
 
 - Installeur local sans prérequis (`api-publiques-fr-<version>-cli.zip` : `install.sh` macOS/Linux, `install.ps1` Windows) : copie privée de Node.js vérifiée, serveur déclaré dans Claude Desktop et Claude Code, identifiants communs dans le trousseau du système (`api-publiques-fr-config`). `install.ps1` reste à essayer sur un vrai Windows.

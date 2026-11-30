@@ -28,7 +28,7 @@ Aucun droit administrateur ni logiciel préalable. Le script installe une copie 
 api-publiques-fr-config
 ```
 
-Variantes : `api-publiques-fr-config afficher`, `tester`, `supprimer`. Relancer le script met à jour l'installation.
+La commande ouvre la page de connexion dans le navigateur (un onglet par administration, test, puis « Enregistrer dans le trousseau »). Depuis Claude, « modifie mes identifiants API publiques » ouvre la même page et les clés s'appliquent sans redémarrage. Variantes : `api-publiques-fr-config terminal` (saisie masquée), `afficher`, `tester`, `supprimer`. Relancer le script met à jour l'installation.
 
 ### Claude Desktop seul : bundle .mcpb (dépannage)
 

@@ -6,9 +6,10 @@ import { registerEntreprises } from "./tools/entreprises.js";
 import { registerJudilibre } from "./tools/judilibre.js";
 import { registerLegifrance } from "./tools/legifrance.js";
 import { registerSirene } from "./tools/sirene.js";
+import { registerIdentifiantsLocal } from "./local/outil-identifiants.js";
 import { registerIdentifiants, registerStatut } from "./tools/statut.js";
 
-export const VERSION = "0.3.2";
+export const VERSION = "0.4.0";
 
 /** Une instance par connexion stdio ou par requête HTTP, avec les identifiants de l'utilisateur concerné. */
 /**
@@ -16,7 +17,7 @@ export const VERSION = "0.3.2";
  * tous les membres d'une organisation (restrictions par outil) ; un outil sans identifiants renvoie une erreur
  * expliquant comment les saisir. allModules = false (local) : seuls les modules configurés sont exposés.
  */
-export function createServer(creds: Credentials, opts: { allModules?: boolean } = {}): McpServer {
+export function createServer(creds: Credentials, opts: { allModules?: boolean; identifiants?: "distant" | "local" } = {}): McpServer {
   const server = new McpServer(
     { name: "api-publiques-fr", version: VERSION },
     {
@@ -26,7 +27,8 @@ export function createServer(creds: Credentials, opts: { allModules?: boolean } 
     },
   );
   registerStatut(server, creds);
-  if (opts.allModules) registerIdentifiants(server, creds);
+  if (opts.identifiants === "local") registerIdentifiantsLocal(server, creds);
+  else if (opts.allModules) registerIdentifiants(server, creds);
   registerEntreprises(server);
   registerBofip(server);
   registerDatagouv(server);

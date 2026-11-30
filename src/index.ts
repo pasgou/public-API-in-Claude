@@ -11,7 +11,8 @@ import { createServer, VERSION } from "./server.js";
 import { modules } from "./tools/statut.js";
 
 const { source, ...creds } = await localCredentials(credentialsFromEnv());
-serveStdio(() => createServer(creds));
+// Tous les modules listés ; les clés manquantes se saisissent par la page locale (outil apis_publiques_identifiants).
+serveStdio(() => createServer(creds, { allModules: true, identifiants: "local" }));
 console.error(
   `api-publiques-fr ${VERSION} (stdio) — modules actifs : ${modules(creds).filter((m) => m.actif).map((m) => m.module).join(", ")}` +
     (Object.keys(source).length ? ` — identifiants : ${[...new Set(Object.values(source))].join(" + ")}` : ""),

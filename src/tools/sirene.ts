@@ -14,7 +14,7 @@ const NOTE_DIFFUSION =
   "Unités en diffusion partielle (statutDiffusion = P, art. R123-232-1 C. com.) : informations personnelles à ne pas rediffuser intégralement ni utiliser à des fins de prospection.";
 
 async function sirene(apiKey: string | undefined, path: string, query: Query, signal: AbortSignal) {
-  if (!apiKey) throw new Error("Sirene : clé API INSEE non renseignée. Pour l'activer : dans Claude, Paramètres → Connecteurs → ce connecteur → Déconnecter, puis Connecter et saisir les identifiants sur la page de connexion (version distante) ; ou renseigner la variable d'environnement (version locale) INSEE_API_KEY.");
+  if (!apiKey) throw new Error("Sirene : clé API INSEE non renseignée. Pour la saisir : outil apis_publiques_identifiants (page de connexion dans le navigateur).");
   return request<Record<string, unknown>>(`${config.inseeBase}${path}`, {
     service: SERVICE,
     query: { ...query, masquerValeursNulles: true },
@@ -44,7 +44,6 @@ function hasPartial(data: unknown): boolean {
 const out = (data: unknown) => json(prune(data), hasPartial(data) ? NOTE_DIFFUSION : undefined);
 
 export function registerSirene(server: McpServer, creds: Credentials) {
-  const key = creds.inseeApiKey;
   server.registerTool(
     "sirene_unite_legale",
     {
@@ -60,7 +59,7 @@ export function registerSirene(server: McpServer, creds: Credentials) {
       annotations: readOnly,
     },
     async ({ siren, date, historique }, ctx) => {
-      const d = await sirene(key, `/siren/${siren}`, { date }, ctx.mcpReq.signal);
+      const d = await sirene(creds.inseeApiKey, `/siren/${siren}`, { date }, ctx.mcpReq.signal);
       return out(trimPeriods(d.uniteLegale, historique));
     },
   );
@@ -80,7 +79,7 @@ export function registerSirene(server: McpServer, creds: Credentials) {
       annotations: readOnly,
     },
     async ({ siret, date, historique }, ctx) => {
-      const d = await sirene(key, `/siret/${siret}`, { date }, ctx.mcpReq.signal);
+      const d = await sirene(creds.inseeApiKey, `/siret/${siret}`, { date }, ctx.mcpReq.signal);
       return out(trimPeriods(d.etablissement, historique));
     },
   );
@@ -108,7 +107,7 @@ export function registerSirene(server: McpServer, creds: Credentials) {
     },
     async (a, ctx) => {
       const path = a.cible === "unites_legales" ? "/siren" : "/siret";
-      const d = await sirene(key, path, { q: a.q, champs: a.champs, date: a.date, tri: a.tri, nombre: a.nombre, debut: a.debut }, ctx.mcpReq.signal);
+      const d = await sirene(creds.inseeApiKey, path, { q: a.q, champs: a.champs, date: a.date, tri: a.tri, nombre: a.nombre, debut: a.debut }, ctx.mcpReq.signal);
       const list = (d.unitesLegales ?? d.etablissements ?? []) as unknown[];
       const header = d.header as { total?: number; debut?: number; nombre?: number } | undefined;
       const fin = (header?.debut ?? 0) + list.length;
@@ -135,7 +134,7 @@ export function registerSirene(server: McpServer, creds: Credentials) {
       annotations: readOnly,
     },
     async (a, ctx) => {
-      const d = await sirene(key, "/siret/liensSuccession", { q: a.q, nombre: a.nombre, debut: a.debut }, ctx.mcpReq.signal);
+      const d = await sirene(creds.inseeApiKey, "/siret/liensSuccession", { q: a.q, nombre: a.nombre, debut: a.debut }, ctx.mcpReq.signal);
       return out({ total: (d.header as { total?: number })?.total, liens: d.liensSuccession });
     },
   );

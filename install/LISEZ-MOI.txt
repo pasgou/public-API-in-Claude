@@ -14,7 +14,8 @@ MACOS ET LINUX
 1. Dézippez ce dossier.
 2. Dans un terminal, depuis ce dossier :
        sh install.sh
-3. Enregistrez vos clés (facultatives) :
+3. Enregistrez vos clés (facultatives) : la commande ouvre la page de connexion
+   dans le navigateur, avec un onglet par administration.
        ~/.local/bin/api-publiques-fr-config
 
 WINDOWS
@@ -30,7 +31,9 @@ ENSUITE
 1. Quittez puis rouvrez Claude Desktop (et Claude Code).
 2. Demandez à Claude : « Quel est l'état des API publiques ? »
 
-Clés : api-publiques-fr-config (définir), « afficher », « tester », « supprimer ».
+Clés : api-publiques-fr-config (page de connexion), ou « terminal », « afficher »,
+« tester », « supprimer ». Depuis Claude : « modifie mes identifiants API publiques »
+ouvre la même page.
 Mise à jour : relancez le script avec la nouvelle version de ce dossier.
 Sans installation : le connecteur distant https://mcp-api-publique.khetys.com/mcp
 s'ajoute directement dans Claude (Paramètres > Connecteurs).

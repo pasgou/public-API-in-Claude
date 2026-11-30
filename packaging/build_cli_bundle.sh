@@ -11,6 +11,7 @@ mkdir -p "$STAGE/app"
 cp -R dist "$STAGE/app/dist"
 rm -rf "$STAGE/app/dist/"*.mcpb "$STAGE/app/dist/"*.zip
 cp package.json package-lock.json LICENSE "$STAGE/app/"
+cp -R public "$STAGE/app/public"   # logo et polices de la page de connexion locale
 cp install/install.sh install/install.ps1 install/LISEZ-MOI.txt "$STAGE/"
 # install.ps1 doit commencer par le BOM UTF-8 (EF BB BF).
 [ "$(head -c 3 "$STAGE/install.ps1" | od -An -tx1 | tr -d ' \n')" = "efbbbf" ] || { echo "install.ps1 sans BOM UTF-8" >&2; exit 1; }
