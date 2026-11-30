@@ -42,4 +42,4 @@ Points d'accès PISTE (annexe 12.2 du guide) : production `https://api.piste.gou
 - Recette complémentaire Légifrance / Judilibre (`RECETTE_LEGIFRANCE_JUDILIBRE.md`) : consultation `CETATEXT` et `CONSTEXT` via `/consult/juri` validée ; tri `PERTINENCE` accepté sur CETAT, CONSTIT, LODA_ETAT, JORF, KALI, et effectivement appliqué sur CETAT (ordre différent de `DATE_DESC`).
 - Constat : le fonds `CETAT` inclut les cours administratives d'appel ; libellés corrigés.
 
-Restent non testés : fonds CIRC, ACCO, CNIL, CODE_DATE, LODA_DATE ; outils `legifrance_convention_collective`, `legifrance_lister_codes`, `legifrance_table_matieres`, `judilibre_taxonomie` ; filtre par juridiction sur CETAT.
+Recette complémentaire Légifrance par l'utilisateur le 30/11/2026 : concluante (fonds et outils restants).
