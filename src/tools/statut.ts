@@ -10,6 +10,9 @@ export function modules(c: Credentials) {
     { module: "data.gouv.fr", outils: "datagouv_*", actif: true, acces: "libre" },
     { module: "BODACC", outils: "bodacc_*", actif: true, acces: "libre" },
     { module: "Adresses (Géoplateforme IGN)", outils: "adresse_*", actif: true, acces: "libre" },
+    { module: "Ratios financiers (BCE/INPI)", outils: "finances_ratios", actif: true, acces: "libre" },
+    { module: "Annuaire de l'administration", outils: "administration_competente", actif: true, acces: "libre" },
+    { module: "BOAMP (marchés publics)", outils: "boamp_*", actif: true, acces: "libre" },
     {
       module: "Sirene (INSEE)",
       outils: "sirene_*",

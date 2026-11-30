@@ -61,14 +61,14 @@ const layout = (title: string, body: string, note = "Les identifiants saisis son
 </div></body></html>`;
 
 const MODULES = `<table><tr><th>Module</th><th>Accès</th></tr>
-<tr><td>Annuaire des entreprises, BODACC, BOFiP-Impôts, data.gouv.fr, adresses (Géoplateforme)</td><td>sans identifiant</td></tr>
+<tr><td>Annuaire des entreprises, BODACC, BOAMP, ratios financiers BCE/INPI, BOFiP-Impôts, data.gouv.fr, adresses (Géoplateforme), annuaire de l'administration</td><td>sans identifiant</td></tr>
 <tr><td>Sirene (INSEE)</td><td>clé API INSEE</td></tr>
 <tr><td>Légifrance, Judilibre</td><td>application PISTE (Client ID + Secret)</td></tr></table>`;
 
 export function homePage(mcpUrl: string) {
   return layout(
     "API publiques françaises",
-    `<h1>API publiques françaises pour Claude</h1><p class="sub">Légifrance, Judilibre, BOFiP, Sirene, Annuaire des entreprises, BODACC, adresses de la Géoplateforme et data.gouv.fr, avec citation des sources officielles.</p>
+    `<h1>API publiques françaises pour Claude</h1><p class="sub">Légifrance, Judilibre, BOFiP, Sirene, Annuaire des entreprises, BODACC, BOAMP, ratios financiers, adresses, annuaire de l'administration et data.gouv.fr, avec citation des sources officielles.</p>
 <div class="card"><h2 style="margin-top:0">Ajouter le connecteur dans Claude</h2>
 <ol><li>Claude (web ou Desktop) → <b>Paramètres → Connecteurs → Ajouter un connecteur personnalisé</b>.</li>
 <li>Nom : <code>API publiques FR</code> ; URL du serveur :<span class="url">${esc(mcpUrl)}</span></li>
@@ -144,7 +144,7 @@ ${o.error ? `<div class="card err">${esc(o.error)}</div>` : ""}${etat}
 <p class="hint">piste.gouv.fr → application PRODUCTION → Identifiants OAuth. Accepter les CGU de Légifrance et JUDILIBRE avant de les cocher dans l'application. Le gestionnaire de mots de passe de votre navigateur peut enregistrer ce couple.</p>${tableTests("piste")}</div>
 <div class="panneau p-libres"><h2 style="margin-top:0">Toujours disponibles</h2>
 <table><tr><th>Source</th><th>Administration</th></tr>
-<tr><td>Annuaire des entreprises</td><td>DINUM</td></tr><tr><td>BODACC</td><td>DILA</td></tr><tr><td>BOFiP-Impôts</td><td>DGFiP</td></tr><tr><td>Adresses (géocodage)</td><td>IGN, Géoplateforme</td></tr><tr><td>data.gouv.fr</td><td>DINUM</td></tr></table>
+<tr><td>Annuaire des entreprises</td><td>DINUM</td></tr><tr><td>BODACC</td><td>DILA</td></tr><tr><td>BOAMP</td><td>DILA</td></tr><tr><td>Ratios financiers (comptes déposés)</td><td>DGE, INPI</td></tr><tr><td>BOFiP-Impôts</td><td>DGFiP</td></tr><tr><td>Adresses (géocodage)</td><td>IGN, Géoplateforme</td></tr><tr><td>Annuaire de l'administration</td><td>DILA</td></tr><tr><td>data.gouv.fr</td><td>DINUM</td></tr></table>
 <p class="hint">Aucun identifiant : ces outils fonctionnent même sans connexion.</p></div>
 <div class="panneau p-stockage"><h2 style="margin-top:0">Où sont conservées vos clés ?</h2>
 ${local ? `<p>Dans le trousseau de cet ordinateur (Keychain sur macOS, gestionnaire d'identifiants sur Windows, Secret Service sous Linux), sous le service « api-publiques-fr ». Claude Desktop et Claude Code les y lisent ; elles ne quittent l'ordinateur que vers l'administration concernée, à chaque appel.</p>

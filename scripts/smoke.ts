@@ -21,7 +21,7 @@ await client.connect(new StdioClientTransport({ command: "node", args: ["dist/in
 const { tools } = await client.listTools();
 const names = tools.map((t) => t.name);
 console.error("Outils :", names.join(", "));
-for (const t of ["apis_publiques_statut", "apis_publiques_identifiants", "entreprises_rechercher", "bofip_rechercher", "bofip_document", "datagouv_rechercher", "datagouv_donnees_tabulaires", "bodacc_rechercher", "adresse_geocoder", "adresse_completer"]) {
+for (const t of ["apis_publiques_statut", "apis_publiques_identifiants", "entreprises_rechercher", "bofip_rechercher", "bofip_document", "datagouv_rechercher", "datagouv_donnees_tabulaires", "bodacc_rechercher", "adresse_geocoder", "adresse_completer", "finances_ratios", "administration_competente", "boamp_rechercher"]) {
   assert.ok(names.includes(t), `outil manquant : ${t}`);
 }
 
@@ -78,6 +78,10 @@ const geo = await call("adresse_geocoder", { q: "1 place de l'Hôtel de Ville 69
 const lon = geo?.match(/"lon":([\d.]+)/)?.[1], lat = geo?.match(/"lat":([\d.]+)/)?.[1];
 if (lon && lat) await call("adresse_geocoder", { lon: Number(lon), lat: Number(lat), limite: 1 }, (t) => assert.match(t, /"mode":"inverse"/));
 await call("adresse_completer", { texte: "place de l'hotel de ville", departement: "69", limite: 2 }, (t) => assert.match(t, /"zipcode":"69\d{3}"/));
+// Ratios financiers sur le SIREN issu du BODACC (présence de ratios non garantie : seule l'absence d'erreur est testée).
+if (sirenBodacc) await call("finances_ratios", { siren: sirenBodacc, exercices: 2 }, (t) => assert.match(t, /"exercices"/));
+await call("administration_competente", { code_insee: "69381", types: ["sie", "tae"] }, (t) => assert.match(t, /Service des impôts des entreprises/));
+await call("boamp_rechercher", { nature: "avis", ouverts: true, type_marche: "SERVICES", par_page: 2 }, (t) => assert.match(t, /"idweb"/));
 if (process.env.INSEE_API_KEY) {
   if (siren) await call("sirene_unite_legale", { siren }, (t) => assert.ok(t.includes(`"siren":"${siren}"`)));
 } else await sansCle("sirene_unite_legale", { siren: siren ?? "000000000" });

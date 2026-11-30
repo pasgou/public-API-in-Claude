@@ -1,5 +1,12 @@
 # Journal des versions
 
+## 0.7.0 – 30/11/2026
+
+- `finances_ratios` (sans clé) : ratios financiers par exercice calculés par l'État sur les comptes déposés (jeu Ratios BCE/INPI de la DGE) — CA, EBE, résultat net, endettement, liquidité, BFR, délais clients et fournisseurs ; type de bilan, confidentialité ; formules officielles sur demande.
+- `administration_competente` (sans clé) : SIE, Urssaf, greffe, tribunaux, prud'hommes, CCI, chambre de métiers compétents pour une commune ou une adresse, avec coordonnées et horaires (Annuaire de l'administration, DILA).
+- `boamp_rechercher` (sans clé) : avis et résultats de marchés publics du BOAMP (DILA), appels encore ouverts, attributaires.
+- 28 outils (27 d'API). **Organisations : régler la permission des trois nouveaux outils.**
+
 ## 0.6.0 – 30/11/2026
 
 - Nouveau module BODACC (DILA), sans clé : `bodacc_rechercher` — annonces commerciales depuis 2008 par SIREN, famille (créations, modifications, radiations, ventes, procédures collectives, conciliations, dépôts des comptes), bulletin, département, période ou identifiant ; texte structuré de l'annonce et lien bodacc.fr. Licence Ouverte 2.0, paternité « bodacc.fr/DILA ».

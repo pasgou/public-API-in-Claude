@@ -2,9 +2,9 @@
   "manifest_version": "0.3",
   "name": "api-publiques-fr",
   "display_name": "API publiques françaises",
-  "version": "0.6.0",
-  "description": "Annuaire des entreprises, Sirene, BODACC, Légifrance, Judilibre, BOFiP, adresses (Géoplateforme) et data.gouv.fr dans Claude.",
-  "long_description": "Connecte Claude aux API des administrations françaises.\n\n**Sans clé** : Recherche d'entreprises (DINUM), annonces commerciales du BODACC (DILA), BOFiP-Impôts en vigueur (DGFiP), géocodage et normalisation d'adresses (Géoplateforme IGN, BAN), catalogue et API tabulaire data.gouv.fr.\n\n**Avec clé** : Sirene 3.11 (clé INSEE, portail-api.insee.fr) ; Légifrance et Judilibre (identifiants OAuth d'une application PISTE, piste.gouv.fr).\n\nLes champs laissés vides désactivent simplement le module correspondant. Outil projet indépendant, non édité par les administrations concernées.",
+  "version": "0.7.0",
+  "description": "Annuaire des entreprises, Sirene, BODACC, BOAMP, ratios financiers, Légifrance, Judilibre, BOFiP, adresses et data.gouv.fr dans Claude.",
+  "long_description": "Connecte Claude aux API des administrations françaises.\n\n**Sans clé** : Recherche d'entreprises (DINUM), annonces commerciales du BODACC et marchés publics du BOAMP (DILA), ratios financiers des comptes déposés (BCE/INPI, DGE), annuaire de l'administration (DILA), BOFiP-Impôts en vigueur (DGFiP), géocodage et normalisation d'adresses (Géoplateforme IGN, BAN), catalogue et API tabulaire data.gouv.fr.\n\n**Avec clé** : Sirene 3.11 (clé INSEE, portail-api.insee.fr) ; Légifrance et Judilibre (identifiants OAuth d'une application PISTE, piste.gouv.fr).\n\nLes champs laissés vides désactivent simplement le module correspondant. Outil projet indépendant, non édité par les administrations concernées.",
   "author": {
     "name": "Khétys"
   },
@@ -23,6 +23,8 @@
     "entreprises",
     "bodacc",
     "adresse",
+    "boamp",
+    "ratios",
     "france"
   ],
   "server": {
@@ -115,6 +117,18 @@
     {
       "name": "adresse_completer",
       "description": "Suggestions d'adresses à partir d'une saisie partielle (Géoplateforme IGN)"
+    },
+    {
+      "name": "finances_ratios",
+      "description": "Ratios financiers par exercice (comptes déposés, BCE/INPI)"
+    },
+    {
+      "name": "administration_competente",
+      "description": "SIE, Urssaf, greffe, tribunaux, CCI compétents pour une commune (annuaire de l'administration)"
+    },
+    {
+      "name": "boamp_rechercher",
+      "description": "Avis et résultats de marchés publics (BOAMP)"
     },
     {
       "name": "sirene_unite_legale",

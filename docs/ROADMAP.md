@@ -14,7 +14,15 @@
 
 - BODACC (annonces commerciales, DILA) et adresses de la Géoplateforme (géocodage, autocomplétion, IGN), sans clé : 24 outils d'API sur 8 sources.
 
+## Fait (0.7.0)
+
+- Ratios financiers BCE/INPI, annuaire de l'administration (compétence géographique) et BOAMP, sans clé : 27 outils d'API sur 11 sources.
+
 ## À faire
+
+- Séries INSEE (BDM, `https://api.insee.fr/series/BDM`, sans clé, 30 appels/min selon les CGU, SDMX-ML) : ILC, ILAT, IRL, ICC, IPC, SMIC — idbanks vérifiés le 30/11/2026 ; citation « Insee, BDM/<regroupement>, date d'extraction ».
+- RNE INPI (compte DATA INPI) : dirigeants, capital, actes, comptes détaillés — documentation à lire.
+- Annuaire de facturation électronique / Chorus Pro (PISTE) — documentation attendue.
 
 1. **Recette résiduelle** : fonds CIRC, ACCO, CNIL, *_DATE et quatre outils non testés (voir `SOURCES.md`).
 2. **Recette du connecteur distant** : terminée le 30/11/2026 (cas 1 à 8, docs/RECETTE_CONNECTEUR_DISTANT.md). URL `https://mcp-api-publique.khetys.com/mcp` : parcours CIMD réel, URL de rappel `https://claude.ai/api/mcp/auth_callback`, paramètre `resource`.
