@@ -10,10 +10,10 @@
 
 - Serveur distant Streamable HTTP avec OAuth 2.1 intégré et page de connexion (saisie et test des identifiants par utilisateur), sans base de données ; image Docker ; test de bout en bout du parcours OAuth (`npm run e2e:remote`).
 
-
 ## Fait (0.6.0)
 
 - BODACC (annonces commerciales, DILA) et adresses de la Géoplateforme (géocodage, autocomplétion, IGN), sans clé : 24 outils d'API sur 8 sources.
+
 ## À faire
 
 1. **Recette résiduelle** : fonds CIRC, ACCO, CNIL, *_DATE et quatre outils non testés (voir `SOURCES.md`).
