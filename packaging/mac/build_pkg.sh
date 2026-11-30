@@ -4,7 +4,7 @@
 #
 #   ./packaging/mac/build_pkg.sh
 #
-# Prérequis : Xcode (licence acceptée), Node.js ≥ 20.3 et npm sur la machine de construction, accès Internet
+# Prérequis : Xcode (licence acceptée) et accès Internet ; Node.js est téléchargé par le script
 # (nodejs.org, registry.npmjs.org). Variables optionnelles pour diffuser (compte Apple Developer de Khétys) :
 #   SIGN_APP_ID        "Developer ID Application: …"
 #   SIGN_INSTALLER_ID  "Developer ID Installer: …"
@@ -29,9 +29,7 @@ ICON="macos/Resources/icone.png"
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
-VERSION="$(node -p 'require("./package.json").version')"
 WORK="$ROOT/build/pkg"
-PKG="$ROOT/dist/$PKG_NAME-$VERSION-macos.pkg"
 
 if [[ -n "${NOTARY_PROFILE:-}" && -z "${SIGN_INSTALLER_ID:-}" ]]; then echo "NOTARY_PROFILE exige SIGN_APP_ID et SIGN_INSTALLER_ID." >&2; exit 1; fi
 if [[ -n "${SIGN_INSTALLER_ID:-}" && -z "${SIGN_APP_ID:-}" ]]; then echo "SIGN_INSTALLER_ID exige SIGN_APP_ID." >&2; exit 1; fi
@@ -46,15 +44,8 @@ fi
 rm -rf "$WORK"
 mkdir -p "$WORK" "$ROOT/dist"
 
-# ── 1. Code TypeScript ───────────────────────────────────────────────────────
-npm ci --no-audit --no-fund --loglevel=error
-npm run build >/dev/null
-
-# ── 2. Moteur : application imbriquée (Helpers n'accepte que du code signé) ────
-ENGINE_APP="$WORK/$ENGINE.app"
-mkdir -p "$ENGINE_APP/Contents/MacOS" "$ENGINE_APP/Contents/Resources/app"
-
-# Node.js universel : binaires officiels arm64 + x64, empreintes vérifiées, fusionnés par lipo.
+# ── 0. Node.js officiel (arm64 + x64), empreintes vérifiées ──────────────────
+# Il sert à la construction (aucun Node.js requis sur le Mac) puis devient le moteur universel.
 NODE_DL="$WORK/node"
 mkdir -p "$NODE_DL"
 curl -fsSL "https://nodejs.org/dist/v$NODE_VERSION/SHASUMS256.txt" -o "$NODE_DL/SHASUMS256.txt"
@@ -66,6 +57,19 @@ for arch in arm64 x64; do
   [[ -n "$expected" && "$expected" == "$actual" ]] || { echo "Empreinte de $name incorrecte." >&2; exit 1; }
   tar -xzf "$NODE_DL/$name.tar.gz" -C "$NODE_DL"
 done
+HOST_ARCH="$(uname -m)"; [[ "$HOST_ARCH" == "x86_64" ]] && HOST_ARCH=x64
+export PATH="$NODE_DL/node-v$NODE_VERSION-darwin-$HOST_ARCH/bin:$PATH"
+VERSION="$(node -p 'require("./package.json").version')"
+PKG="$ROOT/dist/$PKG_NAME-$VERSION-macos.pkg"
+
+# ── 1. Code TypeScript ───────────────────────────────────────────────────────
+npm ci --no-audit --no-fund --loglevel=error
+npm run build >/dev/null
+
+# ── 2. Moteur : application imbriquée (Helpers n'accepte que du code signé) ────
+ENGINE_APP="$WORK/$ENGINE.app"
+mkdir -p "$ENGINE_APP/Contents/MacOS" "$ENGINE_APP/Contents/Resources/app"
+
 lipo -create "$NODE_DL/node-v$NODE_VERSION-darwin-arm64/bin/node" "$NODE_DL/node-v$NODE_VERSION-darwin-x64/bin/node" \
   -output "$ENGINE_APP/Contents/MacOS/$ENGINE"
 chmod +x "$ENGINE_APP/Contents/MacOS/$ENGINE"
