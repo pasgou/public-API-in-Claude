@@ -1,6 +1,7 @@
 /** Pages HTML du serveur distant : accueil (installation dans Claude) et connexion (saisie et test des identifiants). */
 import type { Credentials } from "../config.js";
 import type { Check } from "./check.js";
+import { modules } from "../tools/statut.js";
 
 const esc = (s: unknown) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -10,7 +11,7 @@ const CSS = `
 @font-face{font-family:Lato;font-weight:400;font-display:swap;src:url(/static/fonts/lato-latin-400-normal.woff2) format("woff2")}
 @font-face{font-family:Lato;font-weight:700;font-display:swap;src:url(/static/fonts/lato-latin-700-normal.woff2) format("woff2")}
 :root{--ancre:#AF6422;--accent:#F28B30;--teinte:#F7EFE8;--encre:#111827;--gris:#6B6F74;--ligne:#E7DCD2;--ok:#1F7A3D;--ko:#C0392B}
-*{box-sizing:border-box}html,body{margin:0;background:#fff}
+*{box-sizing:border-box}html,body{margin:0;background:#fff;overflow-x:clip}
 body{color:var(--encre);font:16px/1.5 Lato,Calibri,"Segoe UI",sans-serif;position:relative;overflow-x:hidden;min-height:100vh}
 .vague-haut,.vague-bas{position:absolute;left:-10%;width:120%;height:220px;background:var(--teinte);z-index:0}
 .vague-haut{top:-120px;border-radius:0 0 55% 45%/0 0 120px 80px}
@@ -35,6 +36,7 @@ button.primary{background:var(--ancre);color:#fff;font-weight:700}button.link{bo
 table{width:100%;border-collapse:collapse;font-size:.95rem}th{background:var(--ancre);color:#fff;text-align:left;padding:8px 6px}
 td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--ligne);vertical-align:top}tr:nth-child(odd) td{background:#FBF8F5}
 td:not(:last-child){white-space:nowrap}td:last-child{overflow-wrap:anywhere}
+.modules td{white-space:normal;overflow-wrap:normal}.modules td:last-child{width:38%}
 .ok{color:var(--ok);font-weight:700}.warn{color:var(--ancre);font-weight:700}.ko{color:var(--ko);font-weight:700}.err{border-color:var(--ko);color:var(--ko)}
 code,.url{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.9rem;background:var(--teinte);padding:2px 6px;border-radius:4px;word-break:break-all}
 .url{display:block;padding:10px 12px;margin:8px 0}a{color:var(--ancre)}ol{padding-left:20px}
@@ -60,10 +62,11 @@ const layout = (title: string, body: string, note = "Les identifiants saisis son
 <p>Outil indépendant, non édité par les administrations concernées. ${note}</p></footer>
 </div></body></html>`;
 
-const MODULES = `<table><tr><th>Module</th><th>Accès</th></tr>
-<tr><td>Annuaire des entreprises, BODACC, BOAMP, ratios financiers BCE/INPI, BOFiP-Impôts, data.gouv.fr, adresses (Géoplateforme), annuaire de l'administration, indices INSEE</td><td>sans identifiant</td></tr>
-<tr><td>Sirene (INSEE)</td><td>clé API INSEE</td></tr>
-<tr><td>Légifrance, Judilibre</td><td>application PISTE (Client ID + Secret)</td></tr></table>`;
+/** Un module par ligne, généré depuis la liste des modules (apis_publiques_statut) : la page suit les ajouts. */
+const MODULES = `<table class="modules"><tr><th>Module</th><th>Accès</th></tr>
+${modules({})
+  .map((m) => `<tr><td>${esc(m.module)}</td><td>${m.acces === "libre" ? "sans identifiant" : esc(m.acces)}</td></tr>`)
+  .join("\n")}</table>`;
 
 export function homePage(mcpUrl: string) {
   return layout(
