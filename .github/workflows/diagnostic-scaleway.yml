@@ -1,0 +1,71 @@
+# Diagnostic en lecture seule du serveur distant sur Scaleway : aucune création, mise à jour ni suppression.
+# Affiche l'état de l'espace et du conteneur, l'image et la configuration en ligne (noms des variables seulement),
+# le domaine personnalisé, les dernières images du registre et le journal récent du conteneur, puis interroge /health.
+# Lancement : Actions → Diagnostic Scaleway → Run workflow.
+name: Diagnostic Scaleway
+
+on:
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: "Profondeur du journal du conteneur, en minutes"
+        default: "720"
+
+permissions:
+  contents: read
+
+env:
+  REGION: fr-par
+  REGISTRY_NS: api-publiques-fr
+  CONTAINER_NS: mcp-serveurs
+  CONTAINER_NAME: api-publiques-fr
+
+defaults:
+  run:
+    shell: bash -o pipefail {0}
+
+jobs:
+  diagnostic:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: scaleway/action-scw@v0
+        with:
+          save-config: true
+          export-config: true
+          access-key: ${{ secrets.SCW_ACCESS_KEY }}
+          secret-key: ${{ secrets.SCW_SECRET_KEY }}
+          default-project-id: ${{ secrets.SCW_DEFAULT_PROJECT_ID }}
+          default-organization-id: ${{ secrets.SCW_DEFAULT_ORGANIZATION_ID }}
+
+      - name: État Scaleway
+        run: |
+          NS=$(scw -o json container namespace list name="$CONTAINER_NS" region="$REGION")
+          echo "## Espace de conteneurs"; echo "$NS" | jq '.[] | {id, name, status, error_message, updated_at}'
+          NS_ID=$(echo "$NS" | jq -r '.[0].id // empty')
+          [ -n "$NS_ID" ] || { echo "::error::Espace $CONTAINER_NS introuvable"; exit 1; }
+          echo "## Conteneurs de l'espace"
+          scw -o json container container list namespace-id="$NS_ID" region="$REGION" | jq -r '.[] | "- \(.name) \(.id) \(.status) \(.updated_at)"'
+          ID=$(scw -o json container container list namespace-id="$NS_ID" name="$CONTAINER_NAME" region="$REGION" | jq -r --arg n "$CONTAINER_NAME" '[.[] | select(.name==$n)][0].id // empty')
+          [ -n "$ID" ] || { echo "::error::Conteneur $CONTAINER_NAME introuvable"; exit 1; }
+          echo "ID=$ID" >> "$GITHUB_ENV"
+          echo "## Conteneur (configuration ; noms des variables uniquement)"
+          scw -o json container container get "$ID" region="$REGION" | jq '{name, status, error_message, registry_image, min_scale, max_scale, memory_limit, cpu_limit, port, privacy, protocol, http_option, sandbox, timeout, health_check, public_endpoint, domain_name, updated_at, created_at, ready_at, environment_variables: (.environment_variables // {} | keys), secret_environment_variables: [(.secret_environment_variables // [])[] | .key]}'
+          echo "## Domaines rattachés"
+          scw -o json container domain list region="$REGION" | jq --arg id "$ID" '[.[] | select(.container_id==$id) | {hostname, status, error_message, url}]'
+          echo "## Dernières images du registre"
+          RNS=$(scw -o json registry namespace list name="$REGISTRY_NS" region="$REGION" | jq -r '.[0].id // empty')
+          if [ -n "$RNS" ]; then
+            IMG=$(scw -o json registry image list namespace-id="$RNS" region="$REGION" | jq -r '.[0].id // empty')
+            [ -n "$IMG" ] && scw -o json registry tag list image-id="$IMG" region="$REGION" | jq -r 'sort_by(.updated_at) | reverse | .[:8][] | "- \(.name) \(.status) \(.updated_at) \(.digest)"'
+          fi
+
+      - name: Journal du conteneur
+        run: scw container container logs "$ID" time-span="${{ inputs.minutes }}m" entry-count=200 region="$REGION" || echo "Journal indisponible"
+
+      - name: Réponse publique
+        run: |
+          for u in "${{ vars.PUBLIC_URL }}" $(scw -o json container container get "$ID" region="$REGION" | jq -r '.public_endpoint // empty'); do
+            [ -n "$u" ] || continue
+            echo "## $u/health"; curl -sS -m 30 -w "\nHTTP %{http_code}\n" "$u/health" || true
+            echo "## $u/ (en-têtes)"; curl -sS -m 30 -o /dev/null -D - "$u/" || true
+          done
