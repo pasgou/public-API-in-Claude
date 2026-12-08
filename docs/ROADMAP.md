@@ -28,6 +28,8 @@
 
 ## À faire
 
+- Évolution possible (écartée le 08/12/2026) : lien personnel de modification des identifiants sans reconnexion — suppose de conserver les clés chiffrées côté serveur (base de données Scaleway), donc d'abandonner le fonctionnement sans état.
+
 - Annuaire de facturation électronique : API réservée aux plateformes agréées (spécifications externes DGFiP v3.2, § 3.3 et § 3.5.4) ; B2G : API Chorus Pro « Structures » possible avec un raccordement et un compte technique Chorus Pro — spécification à obtenir (PISTE, connexion requise).
 - Téléchargement des actes et comptes annuels PDF du RNE (`/api/actes/{id}/download`, `/api/bilans/{id}/download`).
 

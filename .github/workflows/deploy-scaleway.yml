@@ -197,15 +197,19 @@ jobs:
           ID: ${{ steps.ct.outputs.id }}
         run: |
           SHA=$(git rev-parse --short=12 HEAD)
+          VER=$(jq -r .version package.json)
           ok=""
-          for i in $(seq 1 60); do
-            C=$(curl -fsS -m 10 "$URL/health" 2>/dev/null | jq -r .commit 2>/dev/null || true)
-            [ "$C" = "$SHA" ] && { ok=1; break; }
+          # Commit ET version : Scaleway applique la configuration (GIT_SHA) avant la nouvelle image ; seule la
+          # version renvoyée par le code prouve que l'image attendue tourne (constat du 08/12/2026, v0.9.1).
+          for i in $(seq 1 90); do
+            H=$(curl -fsS -m 10 "$URL/health" 2>/dev/null || true)
+            C=$(echo "$H" | jq -r .commit 2>/dev/null || true); V=$(echo "$H" | jq -r .version 2>/dev/null || true)
+            [ "$C" = "$SHA" ] && [ "$V" = "$VER" ] && { ok=1; break; }
             # Sans nouvelle instance au bout de 3 minutes : forcer le déploiement une fois.
             [ "$i" = 18 ] && { scw container container redeploy "$ID" region="$REGION" > /dev/null || true; }
             sleep 10
           done
-          [ -n "$ok" ] || { echo "::error::Le commit $SHA n'est pas en ligne sur $URL/health"; scw -o json container container get "$ID" region="$REGION" | jq '{status, error_message}'; echo "--- Journal du conteneur (15 dernières minutes) ---"; scw container container logs "$ID" time-span=15m entry-count=50 region="$REGION" || true; exit 1; }
+          [ -n "$ok" ] || { echo "::error::Le commit $SHA (version $VER) n'est pas en ligne sur $URL/health"; scw -o json container container get "$ID" region="$REGION" | jq '{status, error_message}'; echo "--- Journal du conteneur (15 dernières minutes) ---"; scw container container logs "$ID" time-span=15m entry-count=50 region="$REGION" || true; exit 1; }
           # Connexion à la demande : un outil protégé appelé sans jeton doit renvoyer 401 (déclenche la carte « Connect »).
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
             -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"sirene_unite_legale","arguments":{}}}' "$URL/mcp")" = 401
