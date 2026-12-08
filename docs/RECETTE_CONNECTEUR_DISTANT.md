@@ -12,7 +12,7 @@ Environnement : `https://mcp-api-publique.khetys.com/mcp`, connecteur personnali
 | 4 | Test des identifiants sur la page de connexion | OK par module ; panne d'API = « Indisponible » non bloquant ; identifiants refusés = « Échec » bloquant | OK après correctif A3 |
 | 5 | Ajout des identifiants PISTE à une connexion qui a déjà une clé INSEE | Clé INSEE conservée (préremplie) ou signalée | OK (30/11/2026) |
 | 5 bis | Même connexion utilisée depuis un autre appareil | Réponse sans reconnexion | OK (30/11/2026) |
-| 6 | « Modifie mes identifiants API publiques » | La page de connexion se rouvre sans déconnecter le connecteur | OK (30/11/2026) |
+| 6 | « Modifie mes identifiants API publiques » | La page de connexion se rouvre sans déconnecter le connecteur | OK (30/11/2026) ; non reproductible le 08/12/2026 (refus générique de Claude) : remplacé en v0.9.1 par la marche à suivre de reconnexion (voir RECETTE_RNE.md, R1) |
 | 7 | Changement de clé puis appel Sirene | La nouvelle clé est utilisée | OK (30/11/2026) |
 | 8 | Retrait d'une clé (champ vidé puis autoriser) | Le module redemande une connexion | OK (30/11/2026) |
 

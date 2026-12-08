@@ -4,7 +4,7 @@
  * Variables : PUBLIC_URL (https://hôte public, sans /mcp), SERVER_SECRET (≥ 32 octets base64url), PORT (8080),
  * CIMD_TRUSTED_HOSTS (hôtes autorisés à publier un document client CIMD ; défaut claude.ai,claude.com),
  * RATE_LIMIT_OAUTH (requêtes/min par IP sur les pages OAuth, défaut 30), RATE_LIMIT_MCP (requêtes/min par jeton, défaut 120),
- * RATE_LIMIT_MCP_ANON (requêtes/min par IP sans jeton, défaut 600), REAUTH_WINDOW_S (défaut 120).
+ * RATE_LIMIT_MCP_ANON (requêtes/min par IP sans jeton, défaut 600).
  * Aucune donnée sensible n'est journalisée (ni en-tête Authorization, ni identifiant).
  */
 import { fileURLToPath } from "node:url";
@@ -107,7 +107,7 @@ const requireAuth = requireBearerAuth({ verifier, expectedResource: mcpUrl, reso
 // Jeton facultatif : présent, il est vérifié (401 si invalide ou expiré, Claude le rafraîchit) ; absent, accès aux outils libres.
 const optionalAuth: express.RequestHandler = (req, res, next) => (req.headers.authorization ? requireAuth(req, res, next) : next());
 const mcpLimit = rateLimit((req) => Number(req.headers.authorization ? (env("RATE_LIMIT_MCP") ?? 120) : (env("RATE_LIMIT_MCP_ANON") ?? 600)), byToken);
-app.all("/mcp", mcpLimit, optionalAuth, lazyAuthGate(prmUrl, Number(env("REAUTH_WINDOW_S") ?? 120)), (req, res) => void nodeHandler(req, res, req.body));
+app.all("/mcp", mcpLimit, optionalAuth, lazyAuthGate(prmUrl), (req, res) => void nodeHandler(req, res, req.body));
 
 const port = Number(env("PORT") ?? 8080);
 const server = app.listen(port, "0.0.0.0", () => console.error(`api-publiques-fr ${VERSION} (HTTP) — ${mcpUrl.href} — écoute sur le port ${port}`));

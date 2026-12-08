@@ -82,15 +82,18 @@ const names = (await client.listTools()).tools.map((t) => t.name);
 assert.equal(names.length, 32, names.join(","));
 const r = await client.callTool({ name: "bofip_rechercher", arguments: { texte: "crédit d'impôt recherche", limite: 1 } });
 assert.ok(!r.isError, JSON.stringify(r.content));
-await client.close();
 ok(`appel MCP authentifié (${names.length} outils)`);
-const step = await rpc("sirene_unite_legale", t1.access_token);
-assert.equal(step.status, 403);
-assert.match(step.headers.get("www-authenticate") ?? "", /error="insufficient_scope"/);
-ok("outil protégé sans clé dans le jeton : 403 insufficient_scope (nouvelle autorisation)");
-const reauth = await rpc("apis_publiques_identifiants", t1.access_token);
-assert.notEqual(reauth.status, 403, "jeton récent : l'appel rejoué doit passer");
-ok("apis_publiques_identifiants avec jeton récent : appel accepté");
+// Jeton sans clé INSEE ni compte INPI : réponse du connecteur (et non refus HTTP générique) indiquant comment faire.
+const texte = (x: Awaited<ReturnType<typeof client.callTool>>) => (x.content as Array<{ text?: string }>).map((c) => c.text ?? "").join("");
+const sansCle = await client.callTool({ name: "sirene_unite_legale", arguments: { siren: "000000000" } });
+assert.ok(sansCle.isError && /apis_publiques_identifiants/.test(texte(sansCle)), texte(sansCle));
+const sansInpi = await client.callTool({ name: "rne_entreprise", arguments: { siren: "000000000" } });
+assert.ok(sansInpi.isError && /compte INPI/.test(texte(sansInpi)), texte(sansInpi));
+ok("outil protégé sans identifiants dans le jeton : message explicite du connecteur");
+const ident = await client.callTool({ name: "apis_publiques_identifiants", arguments: {} });
+assert.ok(!ident.isError && /Reconnecter le connecteur/.test(texte(ident)) && /Déconnecter/.test(texte(ident)), texte(ident));
+ok("apis_publiques_identifiants : marche à suivre de reconnexion");
+await client.close();
 
 // 6. Rafraîchissement
 const t2 = await (await tok({ grant_type: "refresh_token", refresh_token: t1.refresh_token, client_id })).json();

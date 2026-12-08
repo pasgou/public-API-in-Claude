@@ -69,9 +69,9 @@ export function registerStatut(server: McpServer, c: Credentials) {
 }
 
 /**
- * Version distante : ajout, changement ou retrait des clés sans déconnecter le connecteur.
- * La porte d'accès (src/remote/gate.ts) répond à cet appel par une demande de nouvelle autorisation ;
- * Claude rouvre la page de connexion puis rejoue l'appel, qui renvoie alors l'état des modules.
+ * Version distante : ajout, changement ou retrait des clés. Les identifiants sont chiffrés dans le jeton que détient
+ * Claude : seule une reconnexion du connecteur peut les changer. L'outil le dit clairement à l'utilisateur
+ * (recette du 08/12/2026 : la demande de nouvelle autorisation par HTTP 403 produisait un refus générique de Claude).
  */
 export function registerIdentifiants(server: McpServer, c: Credentials) {
   server.registerTool(
@@ -79,13 +79,31 @@ export function registerIdentifiants(server: McpServer, c: Credentials) {
     {
       title: "Ajouter ou modifier les identifiants (INSEE, PISTE, INPI)",
       description:
-        "Rouvre la page de connexion du connecteur pour ajouter, changer ou retirer la clé INSEE (Sirene), les identifiants PISTE (Légifrance, Judilibre) ou le compte INPI (RNE), sans déconnecter le connecteur. " +
-        "À appeler quand l'utilisateur veut modifier ses identifiants, ou quand un outil signale une clé refusée. Renvoie ensuite l'état des modules.",
+        "À appeler quand l'utilisateur veut ajouter, changer ou retirer la clé INSEE (Sirene), les identifiants PISTE (Légifrance, Judilibre) ou le compte INPI (RNE), " +
+        "ou quand un outil signale des identifiants manquants ou refusés. Renvoie la marche à suivre (reconnexion du connecteur) et l'état des modules : la transmettre à l'utilisateur telle quelle.",
       inputSchema: z.strictObject({}),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+      annotations: readOnly,
     },
     async () => ({
-      content: [{ type: "text", text: JSON.stringify({ message: "Identifiants à jour.", modules: modules(c) }) }],
+      content: [
+        {
+          type: "text",
+          text: JSON.stringify({
+            action_requise: "Reconnecter le connecteur pour saisir ou modifier les identifiants.",
+            etapes: [
+              "Dans Claude : Paramètres → Connecteurs → « API publiques françaises » (nom choisi à l'ajout du connecteur).",
+              "Cliquer sur « Déconnecter », puis sur « Connecter » : la page de connexion du serveur s'ouvre.",
+              "Dans l'onglet de l'administration concernée (INSEE, PISTE ou INPI), saisir ou modifier les identifiants, cliquer sur « Tester les identifiants », puis sur « Autoriser ».",
+              "Revenir dans la conversation et relancer la demande.",
+            ],
+            a_savoir: [
+              "Les clés déjà saisies sont préremplies si ce navigateur les a mémorisées (case « Mémoriser » ou session encore ouverte) ; sinon, ressaisir toutes celles à conserver : un champ vide retire la clé.",
+              "Organisation Team ou Enterprise : chaque membre se reconnecte lui-même ; l'administrateur n'a rien à refaire.",
+            ],
+            modules: modules(c),
+          }),
+        },
+      ],
     }),
   );
 }

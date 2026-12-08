@@ -16,7 +16,7 @@ import { registerSirene } from "./tools/sirene.js";
 import { registerIdentifiantsLocal } from "./local/outil-identifiants.js";
 import { registerIdentifiants, registerStatut } from "./tools/statut.js";
 
-export const VERSION = "0.9.0";
+export const VERSION = "0.9.1";
 
 /** Une instance par connexion stdio ou par requête HTTP, avec les identifiants de l'utilisateur concerné. */
 /**

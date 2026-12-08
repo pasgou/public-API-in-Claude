@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 0.9.1 – 08/12/2026
+
+- Connecteur distant : modifier ses identifiants passe désormais par une reconnexion du connecteur, expliquée par le connecteur lui-même (`apis_publiques_identifiants` renvoie la marche à suivre). Un outil dont les identifiants manquent répond par un message explicite au lieu d'un refus générique de Claude (recette RNE, anomalie R1).
+- Correction : un outil RNE appelé sans compte annonçait « Identifiants PISTE requis ».
+- Guide utilisateur : libellé INPI « Activité déduite de la reconstitution des données » expliqué.
+
 ## 0.9.0 – 08/12/2026
 
 - Nouveau module RNE (INPI), avec compte INPI : `rne_entreprise` (forme juridique, objet, capital, siège, dirigeants et associés déclarés, établissements, état à une date passée, avec les libellés officiels du dictionnaire INPI), `rne_documents` (actes et comptes annuels déposés), `rne_comptes_annuels` (comptes saisis poste par poste, N et N-1, libellés de la liasse). Entreprises non diffusibles et opposition à la prospection signalées ; données sensibles jamais renvoyées.
