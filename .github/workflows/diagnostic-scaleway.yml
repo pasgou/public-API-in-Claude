@@ -50,6 +50,8 @@ jobs:
           echo "ID=$ID" >> "$GITHUB_ENV"
           echo "## Conteneur (configuration ; noms des variables uniquement)"
           scw -o json container container get "$ID" region="$REGION" | jq '{name, status, error_message, registry_image, min_scale, max_scale, memory_limit, cpu_limit, port, privacy, protocol, http_option, sandbox, timeout, health_check, public_endpoint, domain_name, updated_at, created_at, ready_at, environment_variables: (.environment_variables // {} | keys), secret_environment_variables: [(.secret_environment_variables // [])[] | if type == "object" then .key else . end]}'
+          echo "## Conteneur (réponse complète de l'API, variables et secrets retirés)"
+          scw -o json container container get "$ID" region="$REGION" | jq 'del(.environment_variables, .secret_environment_variables)'
           echo "## Domaines rattachés"
           scw -o json container domain list region="$REGION" | jq --arg id "$ID" '[.[] | select(.container_id==$id) | {hostname, status, error_message, url}]'
           echo "## Dernières images du registre"
