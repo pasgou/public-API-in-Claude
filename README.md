@@ -16,6 +16,7 @@ Serveur MCP qui donne à Claude un accès direct aux API des administrations fra
 | Sirene 3.11 | INSEE – api.insee.fr | clé INSEE (30 req/min) | `sirene_unite_legale`, `sirene_etablissement`, `sirene_rechercher`, `sirene_successions` |
 | Légifrance | DILA via PISTE | OAuth2 PISTE | `legifrance_rechercher`, `legifrance_article`, `legifrance_consulter`, `legifrance_table_matieres`, `legifrance_lister_codes`, `legifrance_convention_collective` |
 | Judilibre | Cour de cassation via PISTE | OAuth2 PISTE | `judilibre_rechercher`, `judilibre_decision`, `judilibre_taxonomie` |
+| RNE | INPI – registre-national-entreprises.inpi.fr (formalités, actes, comptes annuels) | compte INPI avec accès API (quotas journaliers) | `rne_entreprise`, `rne_documents`, `rne_comptes_annuels` |
 
 `apis_publiques_statut` indique à tout moment les modules actifs et la procédure pour activer les autres. Un module sans identifiants n'expose aucun outil (pas de bruit dans le contexte de Claude).
 

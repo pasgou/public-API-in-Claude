@@ -10,19 +10,20 @@
  * Le contrôle se fait avant le SDK, sur le corps JSON-RPC : un résultat isError ne déclencherait pas la connexion.
  */
 import type { NextFunction, Request, Response } from "express";
-import { type Credentials, hasInsee, hasPiste } from "../config.js";
+import { type Credentials, hasInpi, hasInsee, hasPiste } from "../config.js";
 
-export type Scope = "sirene" | "piste";
-export const MODULE_SCOPES: Scope[] = ["sirene", "piste"];
+export type Scope = "sirene" | "piste" | "rne";
+export const MODULE_SCOPES: Scope[] = ["sirene", "piste", "rne"];
 export const REAUTH_TOOL = "apis_publiques_identifiants";
 
 function scopeOf(tool: string): Scope | undefined {
   if (tool.startsWith("sirene_")) return "sirene";
   if (tool.startsWith("legifrance_") || tool.startsWith("judilibre_")) return "piste";
+  if (tool.startsWith("rne_")) return "rne";
   return undefined;
 }
 
-const has = (c: Credentials, s: Scope) => (s === "sirene" ? hasInsee(c) : hasPiste(c));
+const has = (c: Credentials, s: Scope) => (s === "sirene" ? hasInsee(c) : s === "piste" ? hasPiste(c) : hasInpi(c));
 
 /** Portée accordée à un jeton : modules dont l'utilisateur a fourni les identifiants. */
 export function grantedScopes(c: Credentials, offline: boolean): string {

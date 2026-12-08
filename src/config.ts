@@ -23,6 +23,9 @@ export interface Credentials {
   pisteClientId?: string;
   pisteClientSecret?: string;
   pisteSandbox?: boolean;
+  /** Compte INPI (identifiants du portail e-procédures / DATA INPI) : registre national des entreprises. */
+  inpiUsername?: string;
+  inpiPassword?: string;
 }
 
 export function credentialsFromEnv(): Credentials {
@@ -31,6 +34,8 @@ export function credentialsFromEnv(): Credentials {
     pisteClientId: env("PISTE_CLIENT_ID"),
     pisteClientSecret: env("PISTE_CLIENT_SECRET"),
     pisteSandbox: ["sandbox", "true"].includes(env("PISTE_ENV") ?? ""),
+    inpiUsername: env("INPI_USERNAME"),
+    inpiPassword: env("INPI_PASSWORD"),
   };
 }
 
@@ -41,3 +46,4 @@ export const pisteUrls = (sandbox?: boolean) =>
 
 export const hasInsee = (c: Credentials) => Boolean(c.inseeApiKey);
 export const hasPiste = (c: Credentials) => Boolean(c.pisteClientId && c.pisteClientSecret);
+export const hasInpi = (c: Credentials) => Boolean(c.inpiUsername && c.inpiPassword);

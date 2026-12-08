@@ -22,10 +22,14 @@
 
 - Indices INSEE (API Séries chronologiques) : 28 outils d'API sur 12 sources.
 
+## Fait (0.9.0)
+
+- RNE (INPI) : fiche entreprise, documents déposés, comptes annuels saisis (compte INPI).
+
 ## À faire
 
-- RNE INPI (compte DATA INPI) : dirigeants, capital, actes, comptes détaillés — documentation à lire.
-- Annuaire de facturation électronique / Chorus Pro (PISTE) — documentation attendue.
+- Annuaire de facturation électronique : API réservée aux plateformes agréées (spécifications externes DGFiP v3.2, § 3.3 et § 3.5.4) ; B2G : API Chorus Pro « Structures » possible avec un raccordement et un compte technique Chorus Pro — spécification à obtenir (PISTE, connexion requise).
+- Téléchargement des actes et comptes annuels PDF du RNE (`/api/actes/{id}/download`, `/api/bilans/{id}/download`).
 
 1. **Recette résiduelle** : fonds CIRC, ACCO, CNIL, *_DATE et quatre outils non testés (voir `SOURCES.md`).
 2. **Recette du connecteur distant** : terminée le 30/11/2026 (cas 1 à 8, docs/RECETTE_CONNECTEUR_DISTANT.md). URL `https://mcp-api-publique.khetys.com/mcp` : parcours CIMD réel, URL de rappel `https://claude.ai/api/mcp/auth_callback`, paramètre `resource`.

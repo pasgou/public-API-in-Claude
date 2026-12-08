@@ -16,11 +16,11 @@ const ok = (m: string) => console.error(`✓ ${m}`);
 const anon = new Client({ name: "anon", version: "1" });
 await anon.connect(new StreamableHTTPClientTransport(new URL(`${BASE}/mcp`)));
 const anonTools = (await anon.listTools()).tools.map((t) => t.name);
-assert.equal(anonTools.length, 29, anonTools.join(","));
+assert.equal(anonTools.length, 32, anonTools.join(","));
 const free = await anon.callTool({ name: "bofip_rechercher", arguments: { texte: "crédit d'impôt recherche", limite: 1 } });
 assert.ok(!free.isError, JSON.stringify(free.content));
 await anon.close();
-ok("sans jeton : 29 outils listés, outil libre utilisable");
+ok("sans jeton : 32 outils listés, outil libre utilisable");
 const rpc = (name: string, token?: string) =>
   fetch(`${BASE}/mcp`, {
     method: "POST",
@@ -79,7 +79,7 @@ ok("échange du code (PKCE vérifié, rejeu refusé)");
 const client = new Client({ name: "e2e", version: "1" });
 await client.connect(new StreamableHTTPClientTransport(new URL(prm.resource), { requestInit: { headers: { Authorization: `Bearer ${t1.access_token}` } } }));
 const names = (await client.listTools()).tools.map((t) => t.name);
-assert.equal(names.length, 29, names.join(","));
+assert.equal(names.length, 32, names.join(","));
 const r = await client.callTool({ name: "bofip_rechercher", arguments: { texte: "crédit d'impôt recherche", limite: 1 } });
 assert.ok(!r.isError, JSON.stringify(r.content));
 await client.close();

@@ -44,9 +44,9 @@ code,.url{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.9re
 .barre{display:flex;flex-wrap:wrap;gap:4px;border-bottom:2px solid var(--ancre)}
 .barre label{margin:0;padding:8px 12px;font-size:.95rem;border:1px solid var(--ligne);border-bottom:none;border-radius:4px 4px 0 0;cursor:pointer;background:#fff;color:var(--encre)}
 .panneau{display:none;border:1px solid var(--ligne);border-top:none;padding:20px;background:#fff}
-#t-insee:checked~.barre label[for=t-insee],#t-piste:checked~.barre label[for=t-piste],#t-libres:checked~.barre label[for=t-libres],#t-stockage:checked~.barre label[for=t-stockage]{background:var(--ancre);color:#fff;border-color:var(--ancre)}
-#t-insee:focus-visible~.barre label[for=t-insee],#t-piste:focus-visible~.barre label[for=t-piste],#t-libres:focus-visible~.barre label[for=t-libres],#t-stockage:focus-visible~.barre label[for=t-stockage]{outline:2px solid var(--accent);outline-offset:2px}
-#t-insee:checked~.p-insee,#t-piste:checked~.p-piste,#t-libres:checked~.p-libres,#t-stockage:checked~.p-stockage{display:block}
+#t-insee:checked~.barre label[for=t-insee],#t-piste:checked~.barre label[for=t-piste],#t-inpi:checked~.barre label[for=t-inpi],#t-libres:checked~.barre label[for=t-libres],#t-stockage:checked~.barre label[for=t-stockage]{background:var(--ancre);color:#fff;border-color:var(--ancre)}
+#t-insee:focus-visible~.barre label[for=t-insee],#t-piste:focus-visible~.barre label[for=t-piste],#t-inpi:focus-visible~.barre label[for=t-inpi],#t-libres:focus-visible~.barre label[for=t-libres],#t-stockage:focus-visible~.barre label[for=t-stockage]{outline:2px solid var(--accent);outline-offset:2px}
+#t-insee:checked~.p-insee,#t-piste:checked~.p-piste,#t-inpi:checked~.p-inpi,#t-libres:checked~.p-libres,#t-stockage:checked~.p-stockage{display:block}
 .puce{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:4px;font-size:.75rem;font-weight:400;background:var(--teinte);color:var(--ancre)}
 .puce.vide{background:#F0F1F1;color:var(--gris)}.puce.ok{background:#E3F1E8;color:var(--ok)}.puce.warn{background:var(--teinte)}.puce.error{background:#F8E1DE;color:var(--ko)}
 label[for^=t-] .puce{border:1px solid currentColor}
@@ -79,11 +79,11 @@ export function homePage(mcpUrl: string) {
 <li>La page de connexion de ce serveur s'ouvre : saisir les identifiants souhaités (facultatifs), <b>Tester</b>, puis <b>Autoriser</b>. Pour ajouter ou changer une clé plus tard, demander à Claude « modifie mes identifiants API publiques » : la page de connexion se rouvre.</li></ol>
 <p class="hint">Offres Team / Enterprise : l'ajout d'un connecteur personnalisé est réservé à un propriétaire de l'organisation ; chaque membre se connecte ensuite avec ses propres identifiants.</p></div>
 <div class="card"><h2 style="margin-top:0">Modules</h2>${MODULES}
-<p class="hint">Obtenir les identifiants : <a href="https://portail-api.insee.fr/" rel="noopener">portail-api.insee.fr</a> (application « simple », souscription API Sirene, plan Public) ; <a href="https://piste.gouv.fr/" rel="noopener">piste.gouv.fr</a> (application PRODUCTION, CGU Légifrance et JUDILIBRE acceptées avant la souscription).</p></div>`,
+<p class="hint">Obtenir les identifiants : <a href="https://portail-api.insee.fr/" rel="noopener">portail-api.insee.fr</a> (application « simple », souscription API Sirene, plan Public) ; <a href="https://piste.gouv.fr/" rel="noopener">piste.gouv.fr</a> (application PRODUCTION, CGU Légifrance et JUDILIBRE acceptées avant la souscription) ; <a href="https://data.inpi.fr/" rel="noopener">data.inpi.fr</a> (compte INPI avec accès API, pour le RNE).</p></div>`,
   );
 }
 
-type Onglet = "insee" | "piste" | "libres" | "stockage";
+type Onglet = "insee" | "piste" | "inpi" | "libres" | "stockage";
 
 export function authorizePage(o: {
   form: string; client: string; values?: Credentials; checks?: Check[]; error?: string;
@@ -94,18 +94,18 @@ export function authorizePage(o: {
   const local = o.mode === "local";
   const v = o.values ?? {};
   const fin = (x?: string) => (x ? `…${esc(x.slice(-4))}` : "");
-  const modulesDe: Record<"insee" | "piste", string[]> = { insee: ["Sirene"], piste: ["PISTE", "Légifrance", "Judilibre"] };
-  const tests = (t: "insee" | "piste") => (o.checks ?? []).filter((c) => modulesDe[t].includes(c.module));
-  const niveau = (t: "insee" | "piste") => {
+  const modulesDe: Record<"insee" | "piste" | "inpi", string[]> = { insee: ["Sirene"], piste: ["PISTE", "Légifrance", "Judilibre"], inpi: ["RNE (INPI)"] };
+  const tests = (t: "insee" | "piste" | "inpi") => (o.checks ?? []).filter((c) => modulesDe[t].includes(c.module));
+  const niveau = (t: "insee" | "piste" | "inpi") => {
     const l = tests(t).map((c) => c.level);
     return l.includes("error") ? "error" : l.includes("warn") ? "warn" : l.length ? "ok" : undefined;
   };
-  const puce = (t: "insee" | "piste", valeur?: string) => {
+  const puce = (t: "insee" | "piste" | "inpi", valeur?: string) => {
     const n = niveau(t);
     if (n) return `<span class="puce ${n}">${n === "ok" ? "OK" : n === "warn" ? "indisponible" : "échec"}</span>`;
     return valeur ? `<span class="puce">enregistrée ${fin(valeur)}</span>` : `<span class="puce vide">non renseignée</span>`;
   };
-  const tableTests = (t: "insee" | "piste") => {
+  const tableTests = (t: "insee" | "piste" | "inpi") => {
     const l = tests(t);
     return l.length
       ? `<table style="margin-top:16px">${l
@@ -114,7 +114,7 @@ export function authorizePage(o: {
       : "";
   };
   // Onglet ouvert : celui en échec, sinon INSEE.
-  const ouvert: Onglet = niveau("piste") === "error" && niveau("insee") !== "error" ? "piste" : "insee";
+  const ouvert: Onglet = niveau("insee") === "error" ? "insee" : niveau("piste") === "error" ? "piste" : niveau("inpi") === "error" ? "inpi" : "insee";
   const radio = (id: Onglet) => `<input type="radio" name="onglet" id="t-${id}"${ouvert === id ? " checked" : ""}>`;
 
   const etat = o.checks || o.error ? "" : local
@@ -130,10 +130,11 @@ export function authorizePage(o: {
       : `Demande d'accès de <b>${esc(o.client)}</b> au serveur « API publiques françaises ».`} Chaque administration a son onglet ; tous les identifiants sont facultatifs.</p>
 ${o.error ? `<div class="card err">${esc(o.error)}</div>` : ""}${etat}
 <form method="post" action="${esc(o.action ?? "/authorize")}"><input type="hidden" name="form" value="${esc(o.form)}">
-<div class="onglets">${radio("insee")}${radio("piste")}${radio("libres")}${radio("stockage")}
+<div class="onglets">${radio("insee")}${radio("piste")}${radio("inpi")}${radio("libres")}${radio("stockage")}
 <div class="barre" role="tablist">
 <label for="t-insee">INSEE · Sirene ${puce("insee", v.inseeApiKey)}</label>
 <label for="t-piste">PISTE · Légifrance, Judilibre ${puce("piste", v.pisteClientId)}</label>
+<label for="t-inpi">INPI · RNE ${puce("inpi", v.inpiUsername)}</label>
 <label for="t-libres">Sans clé</label>
 <label for="t-stockage">Stockage</label>
 </div>
@@ -145,6 +146,10 @@ ${o.error ? `<div class="card err">${esc(o.error)}</div>` : ""}${etat}
 <label for="psec">Client Secret</label><input id="psec" name="piste_client_secret" type="password" autocomplete="current-password" value="${esc(v.pisteClientSecret)}" spellcheck="false">
 <div class="row"><input id="psb" name="piste_sandbox" type="checkbox"${v.pisteSandbox ? " checked" : ""}><label for="psb">Identifiants de bac à sable (SANDBOX)</label></div>
 <p class="hint">piste.gouv.fr → application PRODUCTION → Identifiants OAuth. Accepter les CGU de Légifrance et JUDILIBRE avant de les cocher dans l'application. Le gestionnaire de mots de passe de votre navigateur peut enregistrer ce couple.</p>${tableTests("piste")}</div>
+<div class="panneau p-inpi"><h2 style="margin-top:0">Registre national des entreprises — INPI</h2>
+<label for="iu">Adresse électronique du compte INPI</label><input id="iu" name="inpi_username" type="text" inputmode="email" autocomplete="username" value="${esc(v.inpiUsername)}" spellcheck="false">
+<label for="ip">Mot de passe INPI</label><input id="ip" name="inpi_password" type="password" autocomplete="current-password" value="${esc(v.inpiPassword)}" spellcheck="false">
+<p class="hint">Identifiants de votre compte INPI (portail data.inpi.fr / e-procédures), avec l'accès API activé sur data.inpi.fr. Donne accès aux formalités, actes et comptes annuels déposés (données publiques). Usage de prospection commerciale interdit par la licence INPI.</p>${tableTests("inpi")}</div>
 <div class="panneau p-libres"><h2 style="margin-top:0">Toujours disponibles</h2>
 <table><tr><th>Source</th><th>Administration</th></tr>
 <tr><td>Annuaire des entreprises</td><td>DINUM</td></tr><tr><td>BODACC</td><td>DILA</td></tr><tr><td>BOAMP</td><td>DILA</td></tr><tr><td>Ratios financiers (comptes déposés)</td><td>DGE, INPI</td></tr><tr><td>BOFiP-Impôts</td><td>DGFiP</td></tr><tr><td>Adresses (géocodage)</td><td>IGN, Géoplateforme</td></tr><tr><td>Annuaire de l'administration</td><td>DILA</td></tr><tr><td>Indices et séries (ILC, ILAT, IRL, ICC, IPC, SMIC)</td><td>INSEE</td></tr><tr><td>data.gouv.fr</td><td>DINUM</td></tr></table>

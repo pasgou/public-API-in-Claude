@@ -3,8 +3,9 @@
  * Seuls des identifiants refusés (401, 403, invalid_client) bloquent l'autorisation ; une panne ou une lenteur
  * d'une API publique (5xx, délai) n'est qu'un avertissement : l'utilisateur peut autoriser quand même.
  */
-import { type Credentials, config, hasInsee, hasPiste, pisteUrls } from "../config.js";
+import { type Credentials, config, hasInpi, hasInsee, hasPiste, pisteUrls } from "../config.js";
 import { ApiError, request } from "../http.js";
+import { inpiToken } from "../inpi.js";
 import { pisteToken } from "../piste.js";
 
 export type Check = { module: string; level: "ok" | "warn" | "error"; message: string };
@@ -65,6 +66,14 @@ export async function checkCredentials(c: Credentials): Promise<Check[]> {
           } else out.push(warn(module, e));
         }
       }
+    }
+  }
+  if (hasInpi(c)) {
+    try {
+      await inpiToken(c, signal, true);
+      out.push({ module: "RNE (INPI)", level: "ok", message: "Compte INPI accepté." });
+    } catch (e) {
+      out.push(isAuthError(e) ? { module: "RNE (INPI)", level: "error", message: msg(e) } : warn("RNE (INPI)", e));
     }
   }
   return out;

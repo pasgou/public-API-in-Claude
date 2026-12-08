@@ -25,7 +25,7 @@ code{background:var(--creme);padding:1px 5px;border-radius:4px}
 <header><img src="../logo.png" alt="Khétys"><span class="baseline">Éveil et Formation à la Gestion d'Entreprise</span></header>
 <div class="filet"></div>
 <h1>API publiques françaises — guide d'utilisation</h1>
-<p>L'application branche Claude Desktop et Claude Code sur douze sources officielles : Légifrance, Judilibre, BOFiP-Impôts, Sirene (INSEE), l'Annuaire des entreprises, le BODACC, le BOAMP, les ratios financiers des comptes déposés (BCE/INPI), les indices de l'INSEE (ILC, ILAT, IRL, ICC, IPC, SMIC), les adresses de la Géoplateforme (IGN), l'annuaire de l'administration et data.gouv.fr. Claude cite chaque réponse avec l'identifiant de la source (article, BOI, numéro de pourvoi, SIREN, annonce BODACC) et sa date de version.</p>
+<p>L'application branche Claude Desktop et Claude Code sur treize sources officielles : Légifrance, Judilibre, BOFiP-Impôts, Sirene (INSEE), le registre national des entreprises (INPI), l'Annuaire des entreprises, le BODACC, le BOAMP, les ratios financiers des comptes déposés (BCE/INPI), les indices de l'INSEE (ILC, ILAT, IRL, ICC, IPC, SMIC), les adresses de la Géoplateforme (IGN), l'annuaire de l'administration et data.gouv.fr. Claude cite chaque réponse avec l'identifiant de la source (article, BOI, numéro de pourvoi, SIREN, annonce BODACC) et sa date de version.</p>
 
 <h2>Premier lancement</h2>
 <p>L'application déclare le connecteur dans Claude Desktop, et dans Claude Code s'il est installé, avec une copie de sauvegarde de la configuration. Quittez puis rouvrez Claude Desktop : le connecteur « api-publiques-fr » apparaît. Les sources sans clé (Annuaire des entreprises, BODACC, BOAMP, ratios financiers, indices INSEE, BOFiP, adresses, annuaire de l'administration, data.gouv.fr) fonctionnent aussitôt.</p>
@@ -35,6 +35,7 @@ code{background:var(--creme);padding:1px 5px;border-radius:4px}
 <table>
 <tr><th>Source</th><th>Identifiant</th><th>Où l'obtenir (gratuit)</th></tr>
 <tr><td>Sirene</td><td>Clé API INSEE</td><td>portail-api.insee.fr : application en mode « simple », souscription à l'API Sirene, plan Public</td></tr>
+<tr><td>RNE (INPI)</td><td>Adresse électronique et mot de passe du compte INPI</td><td>data.inpi.fr : compte INPI, accès API/FTP activé</td></tr>
 <tr><td>Légifrance, Judilibre</td><td>Client ID et Client Secret PISTE</td><td>piste.gouv.fr : application PRODUCTION ; accepter les CGU de Légifrance et JUDILIBRE avant de les cocher dans l'application</td></tr>
 </table>
 <p>Depuis Claude, la phrase « modifie mes identifiants API publiques » ouvre la même page ; les clés s'appliquent alors sans redémarrer Claude. Après une modification depuis l'application, quittez puis rouvrez Claude Desktop.</p>

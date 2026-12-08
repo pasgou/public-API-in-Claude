@@ -1,6 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod/v4";
-import { type Credentials, hasInsee, hasPiste } from "../config.js";
+import { type Credentials, hasInpi, hasInsee, hasPiste } from "../config.js";
 import { readOnly } from "../format.js";
 
 export function modules(c: Credentials) {
@@ -34,6 +34,13 @@ export function modules(c: Credentials) {
       actif: hasPiste(c),
       acces: "Client ID + Secret PISTE",
       activation: "Même application PISTE, avec accès à l'API « JUDILIBRE » (CGU à accepter).",
+    },
+    {
+      module: "RNE (INPI)",
+      outils: "rne_*",
+      actif: hasInpi(c),
+      acces: "compte INPI (adresse électronique + mot de passe)",
+      activation: "data.inpi.fr → créer un compte INPI → activer l'accès API/FTP (« Vous pouvez accéder à l'API / FTP en utilisant vos identifiants INPI ») → saisir l'adresse électronique et le mot de passe.",
     },
   ];
 }
@@ -70,9 +77,9 @@ export function registerIdentifiants(server: McpServer, c: Credentials) {
   server.registerTool(
     "apis_publiques_identifiants",
     {
-      title: "Ajouter ou modifier les identifiants (INSEE, PISTE)",
+      title: "Ajouter ou modifier les identifiants (INSEE, PISTE, INPI)",
       description:
-        "Rouvre la page de connexion du connecteur pour ajouter, changer ou retirer la clé INSEE (Sirene) ou les identifiants PISTE (Légifrance, Judilibre), sans déconnecter le connecteur. " +
+        "Rouvre la page de connexion du connecteur pour ajouter, changer ou retirer la clé INSEE (Sirene), les identifiants PISTE (Légifrance, Judilibre) ou le compte INPI (RNE), sans déconnecter le connecteur. " +
         "À appeler quand l'utilisateur veut modifier ses identifiants, ou quand un outil signale une clé refusée. Renvoie ensuite l'état des modules.",
       inputSchema: z.strictObject({}),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: true },

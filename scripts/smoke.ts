@@ -10,7 +10,7 @@ import { getDefaultEnvironment, StdioClientTransport } from "@modelcontextprotoc
 const pass = (k: string) => (process.env[k] ? { [k]: process.env[k]! } : {});
 const env = {
   ...getDefaultEnvironment(),
-  ...pass("INSEE_API_KEY"), ...pass("PISTE_CLIENT_ID"), ...pass("PISTE_CLIENT_SECRET"), ...pass("PISTE_ENV"),
+  ...pass("INSEE_API_KEY"), ...pass("PISTE_CLIENT_ID"), ...pass("PISTE_CLIENT_SECRET"), ...pass("PISTE_ENV"), ...pass("INPI_USERNAME"), ...pass("INPI_PASSWORD"),
   // Environnements derrière un proxy d'entreprise : Node ≥ 22.21 honore HTTPS_PROXY avec NODE_USE_ENV_PROXY=1.
   ...pass("HTTPS_PROXY"), ...pass("NODE_USE_ENV_PROXY"), ...pass("NODE_EXTRA_CA_CERTS"), ...pass("NO_PROXY"),
 };
@@ -90,6 +90,7 @@ if (process.env.PISTE_CLIENT_ID) {
   await call("legifrance_lister_codes", { nom: "impôts" }, (t) => assert.match(t, /LEGITEXT/));
   await call("judilibre_taxonomie", { id: "jurisdiction" });
 } else await sansCle("legifrance_lister_codes", {});
+if (!process.env.INPI_USERNAME) await sansCle("rne_entreprise", { siren: sirenBodacc ?? "000000000" });
 
 // Une entrée invalide doit revenir en erreur lisible par le modèle.
 const bad = await client.callTool({ name: "entreprises_rechercher", arguments: { par_page: 99 } });

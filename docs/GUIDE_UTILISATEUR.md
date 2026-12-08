@@ -10,7 +10,7 @@ L'intérêt : chaque réponse s'appuie sur la source elle-même, avec son identi
 
 ## Modules disponibles
 
-Neuf modules fonctionnent sans clé ; Sirene, Légifrance et Judilibre exigent des identifiants (section suivante).
+Neuf modules fonctionnent sans clé ; Sirene, Légifrance, Judilibre et le RNE exigent des identifiants (section suivante).
 
 | Module | Contenu | Outils | Accès |
 | --- | --- | --- | --- |
@@ -18,6 +18,7 @@ Neuf modules fonctionnent sans clé ; Sirene, Légifrance et Judilibre exigent d
 | BOFiP-Impôts | Doctrine fiscale en vigueur : commentaires, rescrits, actualités | `bofip_rechercher`, `bofip_document` | Libre |
 | Judilibre | Décisions de la Cour de cassation et des juridictions du fond (CA, TJ, tribunaux de commerce) | `judilibre_rechercher`, `judilibre_decision`, `judilibre_taxonomie` | Application PISTE |
 | Sirene (INSEE) | Unités légales et établissements, historique, successions d'établissements | `sirene_rechercher`, `sirene_unite_legale`, `sirene_etablissement`, `sirene_successions` | Clé INSEE |
+| RNE (INPI) | Registre national des entreprises : forme juridique, objet, capital, siège, dirigeants et associés déclarés, établissements, état à une date passée ; actes déposés ; comptes annuels saisis poste par poste (N et N-1) | `rne_entreprise`, `rne_documents`, `rne_comptes_annuels` | Compte INPI |
 | Annuaire des entreprises | Recherche par nom, dirigeant, SIREN, NAF, département ; labels (Qualiopi, RGE, ESS), IDCC, n° TVA | `entreprises_rechercher`, `entreprises_autour_point` | Libre |
 | BODACC | Annonces commerciales depuis 2008 : créations, immatriculations, modifications, radiations, ventes de fonds, procédures collectives, conciliations, dépôts des comptes | `bodacc_rechercher` | Libre |
 | Adresses (Géoplateforme IGN) | Normalisation et géocodage d'adresses (Base Adresse Nationale), géocodage inverse, lieux, parcelles cadastrales, autocomplétion | `adresse_geocoder`, `adresse_completer` | Libre |
@@ -38,6 +39,7 @@ Les identifiants se renseignent dans la configuration du serveur MCP, puis le se
 | `INSEE_API_KEY` | Sirene | portail-api.insee.fr |
 | `PISTE_CLIENT_ID` | Légifrance, Judilibre | piste.gouv.fr, application → Identifiants OAuth |
 | `PISTE_CLIENT_SECRET` | Légifrance, Judilibre | Idem, « Consulter le secret » |
+| `INPI_USERNAME`, `INPI_PASSWORD` | RNE | Compte INPI (data.inpi.fr) avec accès API activé |
 
 ### Clé INSEE (Sirene)
 
@@ -57,6 +59,14 @@ L'ordre des étapes compte : tant que les CGU d'une API ne sont pas acceptées, 
 5. Reporter le Client ID et le secret OAuth dans `PISTE_CLIENT_ID` et `PISTE_CLIENT_SECRET`.
 
 Les identifiants OAuth existants restent valables après une souscription ajoutée : inutile de les régénérer.
+
+### Compte INPI (RNE)
+
+1. Créer un compte INPI sur data.inpi.fr (identifiants communs au portail e-procédures).
+2. Demander l'accès API / FTP aux données des entreprises. L'INPI confirme : « Vous pouvez désormais accéder à l'API / FTP en utilisant vos identifiants INPI ».
+3. Saisir l'adresse électronique et le mot de passe du compte dans l'onglet « INPI · RNE » de la page de connexion.
+
+Données publiques uniquement. La licence INPI interdit l'usage à des fins de prospection ; les entreprises non diffusibles et l'opposition à la prospection sont signalées par l'outil. Les quotas sont journaliers (HTTP 429 une fois atteints).
 
 ## Connecteur distant dans une organisation Claude (Team, Enterprise)
 

@@ -13,9 +13,9 @@ export function registerIdentifiantsLocal(server: McpServer, creds: Credentials)
   server.registerTool(
     "apis_publiques_identifiants",
     {
-      title: "Ajouter ou modifier les identifiants (INSEE, PISTE)",
+      title: "Ajouter ou modifier les identifiants (INSEE, PISTE, INPI)",
       description:
-        "Ouvre dans le navigateur la page de connexion locale pour ajouter, changer ou retirer la clé INSEE (Sirene) ou les identifiants PISTE (Légifrance, Judilibre). " +
+        "Ouvre dans le navigateur la page de connexion locale pour ajouter, changer ou retirer la clé INSEE (Sirene), les identifiants PISTE (Légifrance, Judilibre) ou le compte INPI (RNE). " +
         "Les clés sont saisies sur la page, jamais dans la conversation, et enregistrées dans le trousseau du système ; elles s'appliquent immédiatement. " +
         "À appeler quand l'utilisateur veut modifier ses identifiants, ou quand un outil signale une clé absente ou refusée.",
       inputSchema: z.strictObject({}),

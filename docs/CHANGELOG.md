@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 0.9.0 – 08/12/2026
+
+- Nouveau module RNE (INPI), avec compte INPI : `rne_entreprise` (forme juridique, objet, capital, siège, dirigeants et associés déclarés, établissements, état à une date passée, avec les libellés officiels du dictionnaire INPI), `rne_documents` (actes et comptes annuels déposés), `rne_comptes_annuels` (comptes saisis poste par poste, N et N-1, libellés de la liasse). Entreprises non diffusibles et opposition à la prospection signalées ; données sensibles jamais renvoyées.
+- Page de connexion : onglet « INPI · RNE » (adresse électronique et mot de passe, test réel de connexion). Trousseau et `api-publiques-fr-config` : compte INPI.
+- 32 outils (31 d'API). **Organisations : régler la permission des trois nouveaux outils.**
+
 ## 0.8.1 – 08/12/2026
 
 - Page d'accueil du serveur distant : un module par ligne (liste générée depuis les modules du serveur), plus de débordement horizontal, colonnes lisibles sur mobile.

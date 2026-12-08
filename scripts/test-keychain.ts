@@ -16,7 +16,9 @@ await writeField("inseeApiKey", "cle-1234");
 await writeField("pisteClientId", "id-abcd");
 await writeField("pisteClientSecret", "sec-wxyz");
 await writeField("pisteSandbox", "true");
-assert.deepEqual(await credentialsFromKeychain(), { inseeApiKey: "cle-1234", pisteClientId: "id-abcd", pisteClientSecret: "sec-wxyz", pisteSandbox: true });
+await writeField("inpiUsername", "compte@exemple.fr");
+await writeField("inpiPassword", "mdp-5678");
+assert.deepEqual(await credentialsFromKeychain(), { inseeApiKey: "cle-1234", pisteClientId: "id-abcd", pisteClientSecret: "sec-wxyz", pisteSandbox: true, inpiUsername: "compte@exemple.fr", inpiPassword: "mdp-5678" });
 assert.ok([...store.keys()].every((k) => k.startsWith("api-publiques-fr/")), "service attendu : api-publiques-fr");
 
 const mixed = await localCredentials({ inseeApiKey: "env-9999" });

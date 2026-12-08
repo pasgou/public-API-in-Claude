@@ -176,10 +176,15 @@ export async function authorizePost(req: Request, res: Response, s: OAuthSetting
     pisteClientId: field(b.piste_client_id),
     pisteClientSecret: field(b.piste_client_secret),
     pisteSandbox: b.piste_sandbox === "on",
+    inpiUsername: field(b.inpi_username),
+    inpiPassword: field(b.inpi_password),
   };
   const remember = b.remember === "on";
   if (Boolean(creds.pisteClientId) !== Boolean(creds.pisteClientSecret)) {
     return res.type("html").send(authorizePage({ form: String(b.form), client: f.lb, values: creds, remember, requested: requestedModules(f.sc), error: "PISTE : renseigner le Client ID et le Client Secret, ou aucun des deux." }));
+  }
+  if (Boolean(creds.inpiUsername) !== Boolean(creds.inpiPassword)) {
+    return res.type("html").send(authorizePage({ form: String(b.form), client: f.lb, values: creds, remember, requested: requestedModules(f.sc), error: "INPI : renseigner l'adresse électronique et le mot de passe, ou aucun des deux." }));
   }
   const checks: Check[] = await checkCredentials(creds);
   // Seuls des identifiants refusés bloquent ; une panne d'API (avertissement) n'empêche pas d'autoriser.

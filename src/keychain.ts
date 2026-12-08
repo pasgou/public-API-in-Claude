@@ -14,6 +14,8 @@ export const ACCOUNTS = {
   pisteClientId: "piste_client_id",
   pisteClientSecret: "piste_client_secret",
   pisteSandbox: "piste_sandbox",
+  inpiUsername: "inpi_username",
+  inpiPassword: "inpi_password",
 } as const;
 export type Field = keyof typeof ACCOUNTS;
 
@@ -80,13 +82,15 @@ export async function writeField(f: Field, value: string | undefined): Promise<v
 }
 
 export async function credentialsFromKeychain(): Promise<Credentials> {
-  const [inseeApiKey, pisteClientId, pisteClientSecret, sandbox] = await Promise.all([
+  const [inseeApiKey, pisteClientId, pisteClientSecret, sandbox, inpiUsername, inpiPassword] = await Promise.all([
     readField("inseeApiKey"),
     readField("pisteClientId"),
     readField("pisteClientSecret"),
     readField("pisteSandbox"),
+    readField("inpiUsername"),
+    readField("inpiPassword"),
   ]);
-  return { inseeApiKey, pisteClientId, pisteClientSecret, pisteSandbox: sandbox === "true" };
+  return { inseeApiKey, pisteClientId, pisteClientSecret, pisteSandbox: sandbox === "true", inpiUsername, inpiPassword };
 }
 
 /**
@@ -96,7 +100,7 @@ export async function credentialsFromKeychain(): Promise<Credentials> {
 export async function localCredentials(env: Credentials): Promise<Credentials & { source: Record<string, string> }> {
   const kc = await credentialsFromKeychain();
   const source: Record<string, string> = {};
-  const pick = <K extends "inseeApiKey" | "pisteClientId" | "pisteClientSecret">(k: K) => {
+  const pick = <K extends "inseeApiKey" | "pisteClientId" | "pisteClientSecret" | "inpiUsername" | "inpiPassword">(k: K) => {
     if (env[k]) return (source[k] = "environnement"), env[k];
     if (kc[k]) return (source[k] = "trousseau"), kc[k];
     return undefined;
@@ -106,6 +110,8 @@ export async function localCredentials(env: Credentials): Promise<Credentials & 
     pisteClientId: pick("pisteClientId"),
     pisteClientSecret: pick("pisteClientSecret"),
     pisteSandbox: env.pisteSandbox || kc.pisteSandbox,
+    inpiUsername: pick("inpiUsername"),
+    inpiPassword: pick("inpiPassword"),
     source,
   };
 }

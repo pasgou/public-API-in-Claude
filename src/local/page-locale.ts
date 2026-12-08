@@ -112,10 +112,15 @@ export async function demarrerPageLocale(
         pisteClientId: champ(p, "piste_client_id"),
         pisteClientSecret: champ(p, "piste_client_secret"),
         pisteSandbox: p.get("piste_sandbox") === "on",
+        inpiUsername: champ(p, "inpi_username"),
+        inpiPassword: champ(p, "inpi_password"),
       };
       const page = (extra: Parameters<typeof authorizePage>[0]) => authorizePage({ ...extra, mode: "local", action: chemin });
       if (Boolean(creds.pisteClientId) !== Boolean(creds.pisteClientSecret)) {
         return envoyer(200, page({ form: jeton, client: "", values: creds, error: "PISTE : renseigner le Client ID et le Client Secret, ou aucun des deux." }));
+      }
+      if (Boolean(creds.inpiUsername) !== Boolean(creds.inpiPassword)) {
+        return envoyer(200, page({ form: jeton, client: "", values: creds, error: "INPI : renseigner l'adresse électronique et le mot de passe, ou aucun des deux." }));
       }
       const checks = await checkCredentials(creds);
       const echec = checks.some((c) => c.level === "error");
@@ -132,6 +137,8 @@ export async function demarrerPageLocale(
       await writeField("pisteClientId", creds.pisteClientId);
       await writeField("pisteClientSecret", creds.pisteClientSecret);
       await writeField("pisteSandbox", creds.pisteSandbox ? "true" : undefined);
+      await writeField("inpiUsername", creds.inpiUsername);
+      await writeField("inpiPassword", creds.inpiPassword);
       onEnregistre?.(creds);
       envoyer(200, messagePage("Identifiants enregistrés", "Les identifiants sont enregistrés dans le trousseau et pris en compte immédiatement par Claude. Vous pouvez fermer cette page."));
       finir("enregistre");

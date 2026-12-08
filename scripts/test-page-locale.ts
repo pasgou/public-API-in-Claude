@@ -50,6 +50,6 @@ assert.equal(store.get("api-publiques-fr/insee_api_key"), "ancienne-cle-1234", "
 const e = await req(url, { method: "POST", origin: new URL(url).origin, body: form({ action: "autoriser" }) });
 assert.match(e.text, /Identifiants enregistrés/);
 assert.equal(await fermee, "enregistre");
-assert.deepEqual(recu, { inseeApiKey: undefined, pisteClientId: undefined, pisteClientSecret: undefined, pisteSandbox: false });
+assert.deepEqual(recu, { inseeApiKey: undefined, pisteClientId: undefined, pisteClientSecret: undefined, pisteSandbox: false, inpiUsername: undefined, inpiPassword: undefined });
 assert.equal((await credentialsFromKeychain()).inseeApiKey, undefined);
 console.error(`Page locale : affichage, sécurité (Host, jeton, Origin), refus d'une clé en échec (${/Échec|Indisponible/.test(t.text) ? "testée" : "non testée"}), enregistrement et mise à jour à chaud OK`);

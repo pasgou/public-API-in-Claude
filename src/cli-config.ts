@@ -39,6 +39,8 @@ async function show() {
   console.log(`PISTE Client ID    : ${mask(c.pisteClientId)}${c.source.pisteClientId ? ` (${c.source.pisteClientId})` : ""}`);
   console.log(`PISTE Client Secret: ${mask(c.pisteClientSecret)}${c.source.pisteClientSecret ? ` (${c.source.pisteClientSecret})` : ""}`);
   console.log(`PISTE bac à sable  : ${c.pisteSandbox ? "oui" : "non"}`);
+  console.log(`Compte INPI        : ${c.inpiUsername ?? "(vide)"}${c.source.inpiUsername ? ` (${c.source.inpiUsername})` : ""}`);
+  console.log(`Mot de passe INPI  : ${mask(c.inpiPassword)}${c.source.inpiPassword ? ` (${c.source.inpiPassword})` : ""}`);
 }
 
 async function wizard() {
@@ -52,6 +54,8 @@ async function wizard() {
     ["inseeApiKey", "Clé API INSEE (Sirene)", true],
     ["pisteClientId", "PISTE Client ID (Légifrance, Judilibre)", false],
     ["pisteClientSecret", "PISTE Client Secret", true],
+    ["inpiUsername", "Compte INPI (adresse électronique, registre national des entreprises)", false],
+    ["inpiPassword", "Mot de passe INPI", true],
   ];
   for (const [f, label, hidden] of fields) {
     const current = await readField(f);
