@@ -1,0 +1,60 @@
+# Surveillance du serveur distant : /health toutes les 30 minutes (3 essais espacés de 20 s avant de conclure).
+# En panne : ouvre une issue « Serveur distant injoignable » (une seule à la fois ; GitHub prévient par courriel).
+# Rétabli : commente et ferme l'issue. Lancement manuel possible (Actions → Surveillance → Run workflow).
+name: Surveillance
+
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+concurrency:
+  group: surveillance
+  cancel-in-progress: false
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      URL: ${{ vars.PUBLIC_URL || 'https://mcp-api-publique.khetys.com' }}
+      GH_TOKEN: ${{ github.token }}
+      TITRE: "Serveur distant injoignable"
+    steps:
+      - name: Interroger /health
+        id: h
+        run: |
+          for i in 1 2 3; do
+            R=$(curl -sS -m 20 -w '\n%{http_code}' "$URL/health" 2>&1 || true)
+            CODE=$(echo "$R" | tail -n1); CORPS=$(echo "$R" | head -n -1 | head -c 300)
+            if [ "$CODE" = "200" ] && echo "$CORPS" | grep -q '"ok":true'; then echo "ok=true" >> "$GITHUB_OUTPUT"; echo "OK : $CORPS"; exit 0; fi
+            echo "Essai $i : HTTP $CODE — $CORPS"; sleep 20
+          done
+          echo "ok=false" >> "$GITHUB_OUTPUT"
+          { echo "code=$CODE"; echo "corps<<FIN"; echo "$CORPS"; echo "FIN"; } >> "$GITHUB_OUTPUT"
+
+      - name: Ouvrir ou mettre à jour l'issue de panne
+        if: steps.h.outputs.ok == 'false'
+        run: |
+          N=$(gh api "repos/$GITHUB_REPOSITORY/issues?state=open&per_page=100" --jq "[.[] | select(.title==\"$TITRE\" and (.pull_request|not))][0].number // empty")
+          MSG="Échec de $URL/health le $(date -u '+%d/%m/%Y %H:%M') UTC après 3 essais : HTTP ${{ steps.h.outputs.code }}.
+          Réponse : \`${{ steps.h.outputs.corps }}\`
+
+          Diagnostic : Actions → Diagnostic Scaleway → Run workflow (état, image, journal du conteneur)."
+          if [ -n "$N" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/issues/$N/comments" -f body="$MSG" >/dev/null
+          else
+            gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$TITRE" -f body="$MSG" >/dev/null
+          fi
+          echo "::error::Serveur injoignable ($URL)"; exit 1
+
+      - name: Fermer l'issue de panne au rétablissement
+        if: steps.h.outputs.ok == 'true'
+        run: |
+          for N in $(gh api "repos/$GITHUB_REPOSITORY/issues?state=open&per_page=100" --jq ".[] | select(.title==\"$TITRE\" and (.pull_request|not)) | .number"); do
+            gh api "repos/$GITHUB_REPOSITORY/issues/$N/comments" -f body="Rétabli : $URL/health répond le $(date -u '+%d/%m/%Y %H:%M') UTC." >/dev/null
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$N" -f state=closed >/dev/null
+          done

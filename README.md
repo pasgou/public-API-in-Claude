@@ -112,6 +112,11 @@ Domaine personnalisé (facultatif) : créer chez le registraire un enregistremen
 
 Chaque déploiement : image étiquetée par commit, contrôle Trivy (vulnérabilités hautes et critiques corrigeables bloquantes), mise à jour du conteneur, puis vérification que `/health` renvoie le commit attendu, que `/mcp` répond 401 et que les métadonnées OAuth sont cohérentes.
 
+Exploitation :
+- **Surveillance** (workflow « Surveillance ») : `/health` toutes les 30 minutes, 3 essais ; en cas d'échec, une issue « Serveur distant injoignable » est ouverte (GitHub prévient par courriel), puis fermée au rétablissement.
+- **Diagnostic** (workflow « Diagnostic Scaleway », lancement manuel, lecture seule) : état et configuration du conteneur, image en ligne, domaine, journal. La lecture du journal exige pour la clé API Scaleway les droits Cockpit de lecture et de création de jeton (sinon : console Scaleway → Cockpit → Grafana → « Serverless Containers logs », Grafana devant avoir été ouvert une première fois depuis la console).
+- **Journal du serveur** : démarrage, état et mémoire toutes les heures, arrêt demandé (signal), erreur imprévue (l'instance sort alors pour être redémarrée).
+
 Le serveur doit être joignable en HTTPS depuis Internet (terminaison TLS par l'hébergeur ou un reverse proxy). Fonctionnement :
 - OAuth 2.1 intégré, conforme aux exigences des connecteurs Claude : métadonnées RFC 9728 / RFC 8414, client CIMD (prioritaire) ou enregistrement dynamique, PKCE S256, rafraîchissement avec rotation.
 - Sans état : les identifiants de l'utilisateur sont chiffrés (AES-256-GCM) dans ses jetons ; le serveur ne stocke rien. Jeton d'accès 1 h, rafraîchissement 90 jours.

@@ -110,4 +110,27 @@ const mcpLimit = rateLimit((req) => Number(req.headers.authorization ? (env("RAT
 app.all("/mcp", mcpLimit, optionalAuth, lazyAuthGate(prmUrl, Number(env("REAUTH_WINDOW_S") ?? 120)), (req, res) => void nodeHandler(req, res, req.body));
 
 const port = Number(env("PORT") ?? 8080);
-app.listen(port, "0.0.0.0", () => console.error(`api-publiques-fr ${VERSION} (HTTP) — ${mcpUrl.href} — écoute sur le port ${port}`));
+const server = app.listen(port, "0.0.0.0", () => console.error(`api-publiques-fr ${VERSION} (HTTP) — ${mcpUrl.href} — écoute sur le port ${port}`));
+
+// Traces d'exploitation (journal Scaleway) : arrêt demandé, erreur imprévue, mémoire. Sans elles, une panne ne laisse
+// aucune trace (constat du 08/12/2026 : instance injoignable plusieurs heures, journal limité aux démarrages).
+const mo = (n: number) => `${Math.round(n / 1_048_576)} Mo`;
+const memoire = () => {
+  const m = process.memoryUsage();
+  return `mémoire : rss ${mo(m.rss)}, tas ${mo(m.heapUsed)}/${mo(m.heapTotal)}, externe ${mo(m.external)}`;
+};
+const debut = Date.now();
+setInterval(() => console.error(`[état] en service depuis ${Math.round((Date.now() - debut) / 3_600_000)} h — ${memoire()}`), 3_600_000).unref();
+for (const signal of ["SIGTERM", "SIGINT"] as const) {
+  process.once(signal, () => {
+    console.error(`[arrêt] signal ${signal} reçu — ${memoire()}`);
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(0), 10_000).unref();
+  });
+}
+process.on("uncaughtException", (e) => {
+  console.error(`[erreur imprévue] ${e instanceof Error ? (e.stack ?? e.message) : String(e)} — ${memoire()}`);
+  process.exit(1); // état incertain : laisser la plateforme redémarrer l'instance
+});
+process.on("unhandledRejection", (e) => console.error(`[promesse rejetée non traitée] ${e instanceof Error ? (e.stack ?? e.message) : String(e)}`));
+process.on("exit", (code) => console.error(`[sortie] code ${code}`));

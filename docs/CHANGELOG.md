@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 0.8.1 – 08/12/2026
+
+- Page d'accueil du serveur distant : un module par ligne (liste générée depuis les modules du serveur), plus de débordement horizontal, colonnes lisibles sur mobile.
+- Exploitation : journal du serveur enrichi (état et mémoire toutes les heures, arrêt demandé, erreur imprévue) ; workflow « Surveillance » (`/health` toutes les 30 minutes, issue GitHub ouverte en cas de panne, fermée au rétablissement) ; workflow « Diagnostic Scaleway » en lecture seule.
+- Incident du 08/12/2026 : instance injoignable (503, « Connection refused ») sans erreur au journal ni modification de configuration ; rétablie sans redéploiement. Cause non établie (plateforme probable).
+
 ## 0.8.0 – 30/11/2026
 
 - `insee_indice` (sans clé) : indices et séries de l'INSEE (API Séries chronologiques, BDM) — ILC, ILAT, IRL (métropole, Corse, outre-mer), ICC, IPC, SMIC, ou toute série par idbank ; date de parution au JO, valeurs provisoires signalées, citation au format exigé par l'INSEE.
