@@ -1,5 +1,17 @@
 # Journal des versions
 
+## 0.10.0 – 11/12/2026
+
+Serveur distant réservé aux personnes autorisées. **Action requise avant déploiement : créer le secret GitHub `ACCESS_CODES` ; tous les utilisateurs se reconnectent une fois avec leur code d'accès.**
+
+- Code d'accès obligatoire sur la page de connexion, vérifié avant tout test d'identifiants : nominatif (`prenom.nom`) ou commun à une organisation (`org.nom`, pour les membres d'une organisation Claude Team). Génération : `npm run code-acces -- <identifiant>` ; le serveur ne conserve que les empreintes (`ACCESS_CODES`). Sur un même navigateur, le code n'est pas redemandé à la reconnexion.
+- Révocation par code : retirer ou remplacer l'entrée puis redéployer ; les jetons obtenus avec ce code sont refusés et ne se rafraîchissent plus.
+- Jeton exigé pour tout appel `/mcp`, outils libres compris : fin de la connexion à la demande. Jetons antérieurs refusés.
+- Autres IA : enregistrement dynamique ouvert aux schémas privés d'applications natives (RFC 8252) ; page `/jeton` pour créer un jeton personnel (90 jours) destiné aux clients MCP sans OAuth (en-tête `Authorization: Bearer`).
+- Anti-abus : limites de débit par connexion (et non plus par jeton), quota de 2 000 appels d'outils par connexion et par jour (`QUOTA_JOUR`), plafonds communs par service amont sous les quotas par IP publiés (attente de 20 s au plus, puis message explicite), journal d'usage par identifiant de code et de connexion, sans arguments.
+- Rafraîchissement ramené de 90 à 30 jours, glissant. Cookie de préremplissage : chemin `/`, contient l'identité du code vérifié.
+- Déploiement : arrêt si `ACCESS_CODES` est absent ; vérification que `/mcp` refuse tout appel sans jeton.
+
 ## 0.9.1 – 08/12/2026
 
 - Connecteur distant : modifier ses identifiants passe désormais par une reconnexion du connecteur, expliquée par le connecteur lui-même (`apis_publiques_identifiants` renvoie la marche à suivre). Un outil dont les identifiants manquent répond par un message explicite au lieu d'un refus générique de Claude (recette RNE, anomalie R1).
@@ -59,7 +71,7 @@
 
 ## 0.3.0 – 29/11/2026
 
-- Connexion à la demande : outils libres sans connexion ; outil Sirene, Légifrance ou Judilibre sans clé = bouton « Connect » dans Claude.
+- Connexion à la demande : outils libres sans connexion ; outil Sirene, Légifrance ou Judilibre sans clé = bouton « Connect » dans Claude (supprimée en 0.10.0).
 - Nouvel outil `apis_publiques_identifiants` (connecteur distant) pour ajouter ou changer ses clés sans déconnecter le connecteur. **Organisations : l'administrateur doit régler la permission de ce nouvel outil.**
 - Page de connexion : clés précédentes préremplies (cookie chiffré du navigateur, session ou 90 jours) et affichées masquées ; une panne d'API publique n'empêche plus d'autoriser ; stockage des clés expliqué.
 - Les 22 outils sont toujours listés (restrictions par outil en organisation).

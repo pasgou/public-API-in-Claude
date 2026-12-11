@@ -48,6 +48,46 @@ const sleep = (ms: number, signal?: AbortSignal) =>
     signal?.addEventListener("abort", () => (clearTimeout(t), reject(signal.reason)), { once: true });
   });
 
+/**
+ * Plafonds par service amont, partagés par tous les utilisateurs du processus. Les quotas de ces API sont comptés
+ * par adresse IP : sur le serveur distant, tous les utilisateurs partagent la même IP sortante, et un seul usage
+ * intensif épuiserait le quota de tous. Plafonds fixés sous les quotas publiés (README, docs/SOURCES.md) ; au-delà,
+ * la requête attend son tour (20 s au plus) puis échoue avec un message explicite. Autres hôtes : 20 requêtes/s
+ * (choix interne de modération, pas un quota officiel).
+ */
+const PLAFONDS: { prefix: string; n: number; ms: number }[] = [
+  { prefix: "https://recherche-entreprises.api.gouv.fr/", n: 6, ms: 1000 }, // quota publié : 7 req/s par IP
+  { prefix: "https://data.geopf.fr/geocodage/completion", n: 8, ms: 1000 }, // 10 req/s par IP
+  { prefix: "https://data.geopf.fr/geocodage", n: 40, ms: 1000 }, // 50 req/s par IP
+  { prefix: "https://api.insee.fr/series/BDM", n: 25, ms: 60_000 }, // 30 req/min
+];
+const PLAFOND_DEFAUT = { n: 20, ms: 1000 };
+const ATTENTE_MAX = 20_000;
+const files = new Map<string, { n: number; ms: number; times: number[]; tail: Promise<void> }>();
+
+/** Attend qu'une place se libère dans la fenêtre du service ; échoue si l'attente dépasse ATTENTE_MAX. */
+export function attendreTour(url: URL, service: string, signal?: AbortSignal): Promise<void> {
+  const href = url.href;
+  const rule = PLAFONDS.find((p) => href.startsWith(p.prefix));
+  const key = rule?.prefix ?? url.host;
+  let f = files.get(key);
+  if (!f) files.set(key, (f = { ...(rule ?? PLAFOND_DEFAUT), times: [], tail: Promise.resolve() }));
+  const file = f;
+  const deadline = Date.now() + ATTENTE_MAX;
+  const tour = file.tail.then(async () => {
+    for (;;) {
+      const now = Date.now();
+      file.times = file.times.filter((t) => now - t < file.ms);
+      if (file.times.length < file.n) return void file.times.push(now);
+      const wait = file.times[0] + file.ms - now;
+      if (now + wait > deadline) throw new Error(`${service} : service très sollicité sur ce serveur (plafond commun à tous les utilisateurs). Réessayer dans une minute.`);
+      await sleep(wait, signal);
+    }
+  });
+  file.tail = tour.catch(() => undefined);
+  return tour;
+}
+
 export interface RequestOptions {
   service: string;
   method?: "GET" | "POST";
@@ -77,6 +117,7 @@ export async function request<T = unknown>(url: string, opts: RequestOptions): P
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     const signals = [AbortSignal.timeout(30_000)];
     if (opts.signal) signals.push(opts.signal);
+    await attendreTour(target, opts.service, opts.signal);
     let res: Response;
     try {
       res = await fetch(target, { method: opts.method ?? "GET", headers, body, signal: AbortSignal.any(signals) });

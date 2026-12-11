@@ -16,6 +16,23 @@ Environnement : `https://mcp-api-publique.khetys.com/mcp`, connecteur personnali
 | 7 | Changement de clé puis appel Sirene | La nouvelle clé est utilisée | OK (30/11/2026) |
 | 8 | Retrait d'une clé (champ vidé puis autoriser) | Le module redemande une connexion | OK (30/11/2026) |
 
+### Contrôle d'accès (v0.10.0)
+
+Tests automatisés (`scripts/test-acces.ts`, `scripts/remote-e2e.ts`) : OK le 11/12/2026 en local. Recette en ligne à faire après déploiement.
+
+| # | Cas | Attendu | Statut |
+|---|---|---|---|
+| 9 | Connexion existante (antérieure à 0.10.0) | Refusée une fois ; reconnexion avec code d'accès, puis réponses normales | À tester |
+| 10 | Page de connexion sans code, ou code faux, avec « Tester » | Message « code d'accès », aucun résultat de test d'identifiants | OK (automatisé) ; à confirmer en ligne |
+| 11 | Code valide saisi en minuscules ou avec espaces | Accepté | OK (automatisé) |
+| 12 | Reconnexion sur le même navigateur | Code non redemandé (« Accès déjà vérifié ») | OK (automatisé) ; à confirmer en ligne |
+| 13 | Organisation Team : deux membres avec le même code commun | Chacun sa connexion et ses clés ; journal avec deux identifiants de connexion distincts | À tester |
+| 14 | Code retiré de `ACCESS_CODES` puis redéploiement | Appels refusés, rafraîchissement refusé, page de connexion refuse le code | Automatisé (unitaire) ; à tester en ligne |
+| 15 | Appel `/mcp` sans jeton (outil libre, initialize) | 401 | OK (automatisé, vérifié aussi au déploiement) |
+| 16 | Autre IA avec OAuth (enregistrement dynamique) | Page de connexion Khétys, puis outils utilisables | À tester avec le client retenu |
+| 17 | Client sans OAuth avec jeton personnel `/jeton` | Outils utilisables avec l'en-tête `Authorization: Bearer` | OK (automatisé) ; à tester avec le client retenu |
+| 18 | Quota journalier atteint | Message « Quota journalier atteint » transmis à l'IA | OK (automatisé, `QUOTA_JOUR=3`) |
+
 ## Anomalies
 
 | # | Constat | Cause | Traitement | Statut |

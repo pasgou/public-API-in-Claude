@@ -69,15 +69,21 @@ ${modules({})
   .join("\n")}</table>`;
 
 export function homePage(mcpUrl: string) {
+  const base = mcpUrl.replace(/\/mcp$/, "");
   return layout(
     "API publiques françaises",
-    `<h1>API publiques françaises pour Claude</h1><p class="sub">Légifrance, Judilibre, BOFiP, Sirene, Annuaire des entreprises, BODACC, BOAMP, ratios financiers, indices INSEE, adresses, annuaire de l'administration et data.gouv.fr, avec citation des sources officielles.</p>
-<div class="card"><h2 style="margin-top:0">Ajouter le connecteur dans Claude</h2>
-<ol><li>Claude (web ou Desktop) → <b>Paramètres → Connecteurs → Ajouter un connecteur personnalisé</b>.</li>
-<li>Nom : <code>API publiques FR</code> ; URL du serveur :<span class="url">${esc(mcpUrl)}</span></li>
-<li>Si Claude propose une connexion « à la demande » (<i>Sign in when needed</i>), la choisir : les outils libres fonctionnent alors sans connexion, et Claude affiche un bouton <b>Connect</b> dans la conversation la première fois qu'un outil Sirene, Légifrance ou Judilibre est demandé. Sinon, garder l'option par défaut et se connecter.</li>
-<li>La page de connexion de ce serveur s'ouvre : saisir les identifiants souhaités (facultatifs), <b>Tester</b>, puis <b>Autoriser</b>. Pour ajouter ou changer une clé plus tard : Paramètres → Connecteurs → ce connecteur → <b>Déconnecter</b>, puis <b>Connecter</b> ; la page de connexion se rouvre.</li></ol>
-<p class="hint">Offres Team / Enterprise : l'ajout d'un connecteur personnalisé est réservé à un propriétaire de l'organisation ; chaque membre se connecte ensuite avec ses propres identifiants.</p></div>
+    `<h1>API publiques françaises pour Claude et les autres IA</h1><p class="sub">Légifrance, Judilibre, BOFiP, Sirene, Annuaire des entreprises, BODACC, BOAMP, RNE, ratios financiers, indices INSEE, adresses, annuaire de l'administration et data.gouv.fr, avec citation des sources officielles.</p>
+<div class="card"><h2 style="margin-top:0">Accès réservé</h2>
+<p style="margin:0">Ce serveur est réservé aux personnes et organisations autorisées par Khétys. La connexion demande un <b>code d'accès</b> remis par l'administrateur du connecteur : un code personnel, ou un code commun à votre organisation. Sans code, aucun outil n'est utilisable.</p></div>
+<div class="card"><h2 style="margin-top:0">Claude (web, Desktop, mobile, Cowork, Claude Code)</h2>
+<ol><li><b>Paramètres → Connecteurs → Ajouter un connecteur personnalisé</b>. Nom : <code>API publiques FR</code> ; URL du serveur :<span class="url">${esc(mcpUrl)}</span></li>
+<li>Cliquer sur <b>Connecter</b> : la page de connexion de ce serveur s'ouvre. Saisir le code d'accès, puis les identifiants d'administration souhaités (facultatifs), <b>Tester</b>, puis <b>Autoriser</b>.</li>
+<li>Pour ajouter ou changer une clé plus tard : Paramètres → Connecteurs → ce connecteur → <b>Déconnecter</b>, puis <b>Connecter</b>. Sur le même navigateur, le code d'accès n'est pas redemandé.</li></ol>
+<p class="hint"><b>Offres Team et Enterprise :</b> un propriétaire de l'organisation ajoute le connecteur une seule fois ; chaque membre clique ensuite sur <b>Connecter</b> et saisit le code d'accès (personnel ou commun à l'organisation) et ses propres clés. Les clés d'un membre ne sont jamais partagées. La connexion reste active tant qu'elle sert au moins une fois tous les 30 jours.</p></div>
+<div class="card"><h2 style="margin-top:0">Autres IA et outils compatibles MCP</h2>
+<p style="margin-top:0">Tout client MCP « Streamable HTTP » peut utiliser l'URL ci-dessus.</p>
+<ul><li><b>Client avec connexion OAuth</b> (connecteurs ou serveurs MCP distants des autres assistants, éditeurs de code) : ajouter l'URL ; le client découvre seul le serveur d'autorisation, s'enregistre et ouvre la même page de connexion.</li>
+<li><b>Client sans OAuth</b> (en-tête fixe seulement) : créer un jeton personnel sur <a href="${esc(base)}/jeton">${esc(base)}/jeton</a>, puis le déclarer dans le client comme en-tête <code>Authorization: Bearer &lt;jeton&gt;</code>. Le jeton vaut 90 jours ; il contient vos clés chiffrées : le traiter comme un mot de passe.</li></ul></div>
 <div class="card"><h2 style="margin-top:0">Modules</h2>${MODULES}
 <p class="hint">Obtenir les identifiants : <a href="https://portail-api.insee.fr/" rel="noopener">portail-api.insee.fr</a> (application « simple », souscription API Sirene, plan Public) ; <a href="https://piste.gouv.fr/" rel="noopener">piste.gouv.fr</a> (application PRODUCTION, CGU Légifrance et JUDILIBRE acceptées avant la souscription) ; <a href="https://data.inpi.fr/" rel="noopener">data.inpi.fr</a> (compte INPI avec accès API, pour le RNE).</p></div>`,
   );
@@ -88,10 +94,14 @@ type Onglet = "insee" | "piste" | "inpi" | "libres" | "stockage";
 export function authorizePage(o: {
   form: string; client: string; values?: Credentials; checks?: Check[]; error?: string;
   remember?: boolean; requested?: string[]; prefilled?: boolean;
-  /** local = page servie par le serveur local (Claude Desktop, Claude Code) : enregistrement dans le trousseau. */
-  mode?: "distant" | "local"; action?: string;
+  /** local = page servie par le serveur local (Claude Desktop, Claude Code) : enregistrement dans le trousseau ;
+   *  jeton = page /jeton du serveur distant (jeton personnel pour un client sans OAuth). */
+  mode?: "distant" | "local" | "jeton"; action?: string;
+  /** Code d'accès (serveur distant) : id = identité déjà vérifiée, code = valeur saisie à conserver, error = champ en erreur. */
+  access?: { id?: string; code?: string; error?: boolean };
 }) {
   const local = o.mode === "local";
+  const jeton = o.mode === "jeton";
   const v = o.values ?? {};
   const fin = (x?: string) => (x ? `…${esc(x.slice(-4))}` : "");
   const modulesDe: Record<"insee" | "piste" | "inpi", string[]> = { insee: ["Sirene"], piste: ["PISTE", "Légifrance", "Judilibre"], inpi: ["RNE (INPI)"] };
@@ -117,6 +127,9 @@ export function authorizePage(o: {
   const ouvert: Onglet = niveau("insee") === "error" ? "insee" : niveau("piste") === "error" ? "piste" : niveau("inpi") === "error" ? "inpi" : "insee";
   const radio = (id: Onglet) => `<input type="radio" name="onglet" id="t-${id}"${ouvert === id ? " checked" : ""}>`;
 
+  const acces = local ? "" : `<div class="card${o.access?.error ? " err" : ""}"><label for="code" style="margin-top:0">Code d'accès</label>
+<input id="code" name="access_code" type="password" autocomplete="off" spellcheck="false" placeholder="APF-XXXX-XXXX-XXXX-XXXX" value="${esc(o.access?.code)}"${o.access?.id ? "" : " required"}>
+<p class="hint">${o.access?.id ? `Accès déjà vérifié sur ce navigateur (<b>${esc(o.access.id)}</b>) : le champ peut rester vide.` : "Code personnel ou commun à votre organisation, remis par l'administrateur du connecteur. Obligatoire, vérifié avant tout test d'identifiants."}</p></div>`;
   const etat = o.checks || o.error ? "" : local
     ? `<div class="card"><p style="margin:0">${o.prefilled ? "Identifiants actuellement enregistrés dans le trousseau, préremplis. Modifiez seulement ce qui change ; un champ vidé retire la clé correspondante." : "Aucun identifiant enregistré dans le trousseau de cet ordinateur."}</p></div>`
     : o.prefilled
@@ -125,11 +138,14 @@ export function authorizePage(o: {
 
   return layout(
     "Connexion – API publiques françaises",
-    `<h1>Connexion</h1><p class="sub">${local
+    `<h1>${jeton ? "Jeton personnel" : "Connexion"}</h1><p class="sub">${local
       ? "Identifiants du connecteur local « API publiques françaises », communs à Claude Desktop et Claude Code."
-      : `Demande d'accès de <b>${esc(o.client)}</b> au serveur « API publiques françaises ».`} Chaque administration a son onglet ; tous les identifiants sont facultatifs.</p>
+      : jeton
+      ? "Jeton à déclarer dans un client MCP qui ne gère pas la connexion OAuth (en-tête <code>Authorization: Bearer</code>). Il contient, chiffrés, les identifiants saisis ci-dessous."
+      : `Demande d'accès de <b>${esc(o.client)}</b> au serveur « API publiques françaises ».`} Chaque administration a son onglet ; tous ses identifiants sont facultatifs.</p>
 ${o.error ? `<div class="card err">${esc(o.error)}</div>` : ""}${etat}
 <form method="post" action="${esc(o.action ?? "/authorize")}"><input type="hidden" name="form" value="${esc(o.form)}">
+${acces}
 <div class="onglets">${radio("insee")}${radio("piste")}${radio("inpi")}${radio("libres")}${radio("stockage")}
 <div class="barre" role="tablist">
 <label for="t-insee">INSEE · Sirene ${puce("insee", v.inseeApiKey)}</label>
@@ -153,16 +169,17 @@ ${o.error ? `<div class="card err">${esc(o.error)}</div>` : ""}${etat}
 <div class="panneau p-libres"><h2 style="margin-top:0">Toujours disponibles</h2>
 <table><tr><th>Source</th><th>Administration</th></tr>
 <tr><td>Annuaire des entreprises</td><td>DINUM</td></tr><tr><td>BODACC</td><td>DILA</td></tr><tr><td>BOAMP</td><td>DILA</td></tr><tr><td>Ratios financiers (comptes déposés)</td><td>DGE, INPI</td></tr><tr><td>BOFiP-Impôts</td><td>DGFiP</td></tr><tr><td>Adresses (géocodage)</td><td>IGN, Géoplateforme</td></tr><tr><td>Annuaire de l'administration</td><td>DILA</td></tr><tr><td>Indices et séries (ILC, ILAT, IRL, ICC, IPC, SMIC)</td><td>INSEE</td></tr><tr><td>data.gouv.fr</td><td>DINUM</td></tr></table>
-<p class="hint">Aucun identifiant : ces outils fonctionnent même sans connexion.</p></div>
+<p class="hint">Aucun identifiant d'administration : ces outils fonctionnent dès la connexion${local ? "" : " (code d'accès)"}.</p></div>
 <div class="panneau p-stockage"><h2 style="margin-top:0">Où sont conservées vos clés ?</h2>
 ${local ? `<p>Dans le trousseau de cet ordinateur (Keychain sur macOS, gestionnaire d'identifiants sur Windows, Secret Service sous Linux), sous le service « api-publiques-fr ». Claude Desktop et Claude Code les y lisent ; elles ne quittent l'ordinateur que vers l'administration concernée, à chaque appel.</p>
-<p class="hint" style="margin:0">Pour les modifier plus tard : demander à Claude « modifie mes identifiants API publiques », ou lancer api-publiques-fr-config.</p></div>` : `<p>Nulle part sur ce serveur. Elles sont chiffrées (AES-256-GCM) dans les jetons de connexion que ce serveur remet à Claude, qui les conserve pour votre seul compte ; seul ce serveur peut les déchiffrer, au moment de chaque appel. Le connecteur fonctionne ainsi sur le web, Claude Desktop, mobile et Cowork sans nouvelle saisie.</p>
-<p>Pour ajouter ou changer une clé : dans Claude, Paramètres → Connecteurs → ce connecteur → Déconnecter, puis Connecter ; cette page se rouvre. Pour retirer l'accès : déconnecter le connecteur dans Claude, ou révoquer la clé sur le portail de l'administration.</p>
-<p class="hint" style="margin:0">Organisation (Team, Enterprise) : chaque membre a sa propre connexion et ses propres clés.</p></div>`}
+<p class="hint" style="margin:0">Pour les modifier plus tard : demander à Claude « modifie mes identifiants API publiques », ou lancer api-publiques-fr-config.</p></div>` : jeton ? `<p>Nulle part sur ce serveur. Elles sont chiffrées (AES-256-GCM) dans le jeton personnel affiché une seule fois à l'étape suivante ; seul ce serveur peut le déchiffrer, au moment de chaque appel.</p>
+<p>Le jeton vaut 90 jours. Pour changer une clé, en créer un nouveau et remplacer l'ancien dans le client. Un jeton est révoqué avec le code d'accès qui l'a obtenu.</p></div>` : `<p>Nulle part sur ce serveur. Elles sont chiffrées (AES-256-GCM) dans les jetons de connexion que ce serveur remet à l'application (Claude ou autre IA), qui les conserve pour votre seul compte ; seul ce serveur peut les déchiffrer, au moment de chaque appel. Avec Claude, le connecteur fonctionne ainsi sur le web, Desktop, mobile et Cowork sans nouvelle saisie.</p>
+<p>Pour ajouter ou changer une clé : dans l'application, déconnecter puis reconnecter le connecteur (Claude : Paramètres → Connecteurs → ce connecteur → Déconnecter, puis Connecter) ; cette page se rouvre. Pour retirer l'accès : déconnecter le connecteur, ou révoquer la clé sur le portail de l'administration.</p>
+<p class="hint" style="margin:0">Organisation (Claude Team, Enterprise) : chaque membre a sa propre connexion et ses propres clés, même avec un code d'accès commun.</p></div>`}
 </div>
 ${local ? "" : `<div class="card"><div class="row" style="margin-top:0"><input id="rem" name="remember" type="checkbox"${o.remember ? " checked" : ""}><label for="rem">Mémoriser mes clés sur ce navigateur (90 jours)</label></div>
 <p class="hint">Sans cette case, les clés restent chiffrées dans un cookie de ce navigateur jusqu'à sa fermeture, pour préremplir ce formulaire. À éviter sur un poste partagé.</p></div>`}
-<div class="actions"><button class="primary" name="action" value="autoriser">${local ? "Enregistrer dans le trousseau" : "Autoriser"}</button><button name="action" value="tester">Tester les identifiants</button><button class="link" name="action" value="refuser" formnovalidate>${local ? "Annuler" : "Refuser"}</button></div>
+<div class="actions"><button class="primary" name="action" value="autoriser">${local ? "Enregistrer dans le trousseau" : jeton ? "Créer le jeton" : "Autoriser"}</button><button name="action" value="tester">Tester les identifiants</button><button class="link" name="action" value="refuser" formnovalidate>${local || jeton ? "Annuler" : "Refuser"}</button></div>
 </form>`,
     local ? "Les identifiants restent dans le trousseau de cet ordinateur." : undefined,
   );
@@ -175,4 +192,17 @@ export function errorPage(message: string) {
 /** Page de fin pour la page locale (enregistrement ou annulation). */
 export function messagePage(titre: string, message: string) {
   return layout(titre, `<h1>${esc(titre)}</h1><div class="card"><p style="margin:0">${esc(message)}</p></div>`, "Les identifiants restent dans le trousseau de cet ordinateur.");
+}
+
+/** Jeton personnel : affiché une seule fois, jamais conservé par le serveur. */
+export function tokenPage(token: string, expires: Date, mcpUrl: string) {
+  const fin = expires.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" });
+  return layout(
+    "Jeton personnel – API publiques françaises",
+    `<h1>Jeton personnel</h1><p class="sub">Affiché une seule fois : le copier maintenant dans la configuration du client. Valable jusqu'au ${esc(fin)}.</p>
+<div class="card"><label for="tok" style="margin-top:0">Jeton</label><textarea id="tok" readonly rows="6" style="width:100%;font-family:ui-monospace,Menlo,monospace;font-size:.8rem;padding:10px;border:1px solid var(--ligne);border-radius:4px" onfocus="this.select()">${esc(token)}</textarea></div>
+<div class="card"><h2 style="margin-top:0">Déclaration dans le client MCP</h2>
+<table><tr><td>URL du serveur</td><td><code>${esc(mcpUrl)}</code></td></tr><tr><td>Transport</td><td>Streamable HTTP</td></tr><tr><td>En-tête</td><td><code>Authorization: Bearer &lt;jeton&gt;</code></td></tr></table>
+<p class="hint">Le jeton donne accès au serveur et contient vos identifiants d'administration chiffrés : le traiter comme un mot de passe, ne pas le placer dans un dépôt de code ni un fichier partagé ; préférer une variable d'environnement si le client le permet. Il cesse de fonctionner à son échéance ou dès que le code d'accès qui l'a obtenu est révoqué.</p></div>`,
+  );
 }

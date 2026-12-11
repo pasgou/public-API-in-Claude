@@ -49,7 +49,9 @@ Le fichier `api-publiques-fr-<version>.mcpb` s'installe par double-clic ; ses id
 
 ### Connecteur distant (claude.ai, Desktop, mobile, Cowork)
 
-Une fois le serveur déployé (voir « Déploiement du serveur distant »), sa page d'accueil indique l'URL à saisir dans Claude : **Paramètres → Connecteurs → Ajouter un connecteur personnalisé**. À la connexion, Claude ouvre la page de connexion du serveur : chaque utilisateur y saisit ses propres identifiants INSEE / PISTE (facultatifs), les teste, puis autorise. Offres Team / Enterprise : l'ajout est réservé à un propriétaire de l'organisation.
+Une fois le serveur déployé (voir « Déploiement du serveur distant »), sa page d'accueil indique l'URL à saisir dans Claude : **Paramètres → Connecteurs → Ajouter un connecteur personnalisé**. À la connexion, Claude ouvre la page de connexion du serveur : chaque utilisateur y saisit le **code d'accès** remis par l'administrateur, puis ses propres identifiants INSEE / PISTE / INPI (facultatifs), les teste et autorise. Sans code d'accès valide, aucun outil n'est utilisable (voir « Contrôle d'accès »). Offres Team / Enterprise : l'ajout est réservé à un propriétaire de l'organisation ; chaque membre se connecte ensuite avec un code personnel ou le code commun de l'organisation.
+
+**Autres IA et clients MCP** : tout client « Streamable HTTP » avec OAuth (découverte RFC 9728 / RFC 8414, enregistrement dynamique, PKCE) suit le même parcours. Un client qui n'accepte qu'un en-tête fixe utilise un **jeton personnel** créé sur `https://<serveur>/jeton` (code d'accès + identifiants), déclaré comme `Authorization: Bearer <jeton>` ; il vaut 90 jours.
 
 ### Depuis les sources (développement)
 
@@ -90,15 +92,33 @@ Image Docker autonome (`Dockerfile`), sans base de données. Variables :
 | `SERVER_SECRET` | Clé de chiffrement des jetons, ≥ 32 octets aléatoires en base64url (`openssl rand -base64 48`). À conserver dans un coffre ; la changer déconnecte tous les utilisateurs |
 | `PORT` | Port d'écoute (défaut 8080) |
 | `CIMD_TRUSTED_HOSTS` | Hôtes autorisés à publier un document client CIMD (défaut `claude.ai,claude.com`) |
-| `RATE_LIMIT_OAUTH` / `RATE_LIMIT_MCP` | Requêtes par minute : par IP sur les pages OAuth (30), par jeton sur `/mcp` (120) |
+| `ACCESS_CODES` | Codes d'accès autorisés : entrées `identifiant:empreinte` séparées par des virgules ou des retours à la ligne (voir « Contrôle d'accès »). Vide : aucune connexion possible |
+| `RATE_LIMIT_OAUTH` / `RATE_LIMIT_MCP` / `RATE_LIMIT_MCP_IP` | Requêtes par minute : par IP sur les pages OAuth (30), par connexion sur `/mcp` (120), par IP sur `/mcp` avant authentification (600) |
+| `QUOTA_JOUR` | Appels d'outils par connexion et par jour, remis à zéro à minuit heure de Paris (2000) |
 
 ```bash
 docker build -t api-publiques-fr .
 ```
 
 ```bash
-docker run -d -p 8080:8080 -e PUBLIC_URL=https://mcp.exemple.fr -e SERVER_SECRET=... api-publiques-fr
+docker run -d -p 8080:8080 -e PUBLIC_URL=https://mcp.exemple.fr -e SERVER_SECRET=... -e ACCESS_CODES=... api-publiques-fr
 ```
+
+### Contrôle d'accès
+
+Le serveur n'accepte que des appels porteurs d'un jeton, et ne délivre un jeton qu'après saisie d'un code d'accès valide sur sa page de connexion (`/authorize` pour Claude et les clients OAuth, `/jeton` pour les clients sans OAuth). Le code est vérifié avant tout test d'identifiants.
+
+**Créer un code** (une personne, ou une organisation entière : un code commun aux membres d'une organisation Claude Team ou d'une équipe utilisant une autre IA) :
+
+```bash
+npm run code-acces -- prenom.nom
+```
+
+La commande affiche le code (`APF-XXXX-XXXX-XXXX-XXXX`, 80 bits aléatoires), à remettre par un canal sûr, et la ligne `identifiant:empreinte` à ajouter au secret GitHub `ACCESS_CODES` (une ligne par code). Le serveur ne connaît que les empreintes SHA-256. Relancer ensuite le workflow « Deploy Scaleway ».
+
+**Retirer un accès** : supprimer la ligne du secret, puis relancer le déploiement. Dès le redémarrage, les jetons obtenus avec ce code (connexions Claude, autres IA, jetons personnels) sont refusés et ne peuvent plus être rafraîchis. Pour remplacer un code divulgué sans changer l'identifiant, générer un nouveau code pour le même identifiant : les jetons de l'ancien code sont refusés.
+
+Code d'organisation ou codes nominatifs : un code commun est plus simple à diffuser dans une organisation Team, mais se révoque pour tous ses membres à la fois et ne permet pas de distinguer les personnes dans le journal (chaque connexion y a cependant son propre identifiant, et ses propres limites). Préférer des codes nominatifs dès qu'il faut couper l'accès d'une seule personne.
 
 ### Déploiement automatique sur Scaleway (GitHub Action)
 
@@ -107,22 +127,25 @@ Workflow `.github/workflows/deploy-scaleway.yml` : lancé après chaque release 
 Mise en place, une seule fois :
 1. Console Scaleway → IAM : créer une application dédiée au déploiement, lui donner les droits de gestion de Container Registry et de Serverless Containers sur le projet, puis générer une clé d'API pour cette application.
 2. GitHub → Settings → Secrets and variables → Actions → Secrets : `SCW_ACCESS_KEY`, `SCW_SECRET_KEY`, `SCW_DEFAULT_PROJECT_ID`, `SCW_DEFAULT_ORGANIZATION_ID`.
-3. Lancer le workflow. Au premier passage, il crée le registre privé, l'espace de conteneurs et le conteneur, et génère `SERVER_SECRET` directement dans Scaleway (secret jamais stocké dans GitHub). Le résumé de l'exécution donne l'URL à saisir dans Claude.
+3. Créer le secret `ACCESS_CODES` (voir « Contrôle d'accès ») : sans lui, le workflow s'arrête avant de modifier le conteneur.
+4. Lancer le workflow. Au premier passage, il crée le registre privé, l'espace de conteneurs et le conteneur, et génère `SERVER_SECRET` directement dans Scaleway (secret jamais stocké dans GitHub). Le résumé de l'exécution donne l'URL à saisir dans Claude.
 
 Domaine personnalisé (facultatif) : créer chez le registraire un enregistrement DNS CNAME du sous-domaine voulu vers l'adresse Scaleway du conteneur (affichée dans le résumé du workflow), renseigner la variable GitHub `PUBLIC_URL` (ex. `https://mcp.exemple.fr`), puis relancer le workflow : il vérifie le CNAME, rattache le domaine au conteneur, attend le certificat TLS et bascule l'URL publique. Changer d'URL publique invalide les connexions existantes : chaque utilisateur supprime et recrée le connecteur dans Claude.
 
-Chaque déploiement : image étiquetée par commit, contrôle Trivy (vulnérabilités hautes et critiques corrigeables bloquantes), mise à jour du conteneur, puis vérification que `/health` renvoie le commit attendu, que `/mcp` répond 401 et que les métadonnées OAuth sont cohérentes.
+Chaque déploiement : image étiquetée par commit, contrôle Trivy (vulnérabilités hautes et critiques corrigeables bloquantes), mise à jour du conteneur, puis vérification que `/health` renvoie le commit attendu, que `/mcp` répond 401 sans jeton (outils libres compris), que `/jeton` répond et que les métadonnées OAuth sont cohérentes.
 
 Exploitation :
 - **Surveillance** (workflow « Surveillance ») : `/health` toutes les 30 minutes, 3 essais ; en cas d'échec, une issue « Serveur distant injoignable » est ouverte (GitHub prévient par courriel), puis fermée au rétablissement.
 - **Diagnostic** (workflow « Diagnostic Scaleway », lancement manuel, lecture seule) : état et configuration du conteneur, image en ligne, domaine, journal. La lecture du journal exige pour la clé API Scaleway les droits Cockpit de lecture et de création de jeton (sinon : console Scaleway → Cockpit → Grafana → « Serverless Containers logs », Grafana devant avoir été ouvert une première fois depuis la console).
-- **Journal du serveur** : démarrage, état et mémoire toutes les heures, arrêt demandé (signal), erreur imprévue (l'instance sort alors pour être redémarrée).
+- **Journal du serveur** : démarrage (nombre de codes d'accès chargés), état et mémoire toutes les heures, arrêt demandé (signal), erreur imprévue (l'instance sort alors pour être redémarrée) ; connexions et jetons personnels délivrés (identifiant du code), appels d'outils (`[appel] identifiant/connexion outil`, sans arguments), refus de code d'accès (compteur, sans le code ni l'adresse IP).
 
 Le serveur doit être joignable en HTTPS depuis Internet (terminaison TLS par l'hébergeur ou un reverse proxy). Fonctionnement :
-- OAuth 2.1 intégré, conforme aux exigences des connecteurs Claude : métadonnées RFC 9728 / RFC 8414, client CIMD (prioritaire) ou enregistrement dynamique, PKCE S256, rafraîchissement avec rotation.
-- Sans état : les identifiants de l'utilisateur sont chiffrés (AES-256-GCM) dans ses jetons ; le serveur ne stocke rien. Jeton d'accès 1 h, rafraîchissement 90 jours.
-- Durcissement : limitation de débit (par jeton sur `/mcp`, le trafic de Claude provenant d'IP partagées), contrôle `Origin` du formulaire de connexion, aucune journalisation d'en-tête ni d'identifiant, image exécutée en utilisateur non-root et compatible avec un système de fichiers en lecture seule.
-- Limites assumées : un jeton de rafraîchissement ne peut pas être révoqué individuellement avant expiration (révoquer la clé côté INSEE / PISTE, ou changer `SERVER_SECRET`) ; l'anti-rejeu des codes d'autorisation est en mémoire (une instance).
+- OAuth 2.1 intégré, conforme aux exigences des connecteurs Claude et utilisable par tout client MCP : métadonnées RFC 9728 / RFC 8414, client CIMD (prioritaire, hôtes de `CIMD_TRUSTED_HOSTS`) ou enregistrement dynamique (URL de retour https, boucle locale http, ou schéma privé d'application native au sens de la RFC 8252), PKCE S256, rafraîchissement avec rotation.
+- Sans état : les identifiants de l'utilisateur sont chiffrés (AES-256-GCM) dans ses jetons ; le serveur ne stocke rien. Jeton d'accès 1 h ; rafraîchissement 30 jours, glissant (une connexion utilisée au moins une fois par mois ne redemande rien) ; jeton personnel 90 jours, non renouvelable.
+- Accès réservé : code d'accès obligatoire, jeton exigé pour tout appel `/mcp`, révocation par code (voir « Contrôle d'accès »).
+- Anti-abus : limitation de débit par IP avant authentification puis par connexion (chaque membre d'une organisation a ses propres limites, même avec un code commun), quota journalier d'appels d'outils par connexion, plafonds communs par service amont sous les quotas publiés par IP (Recherche d'entreprises 6 req/s, géocodage 40 req/s et autocomplétion 8 req/s, INSEE BDM 25 req/min, autres hôtes 20 req/s) avec attente de 20 s au plus.
+- Durcissement : contrôle `Origin` des formulaires de connexion, aucune journalisation d'en-tête, de code ni d'identifiant d'administration, image exécutée en utilisateur non-root et compatible avec un système de fichiers en lecture seule.
+- Limites assumées : la révocation d'un code prend effet au redéploiement ; un jeton ne peut pas être révoqué seul, sans son code (révoquer alors la clé côté INSEE / PISTE / INPI, ou changer `SERVER_SECRET`, ce qui déconnecte tout le monde) ; les limites, quotas et l'anti-rejeu des codes d'autorisation sont en mémoire (une instance, remis à zéro au redémarrage).
 
 ## Développement
 
@@ -145,7 +168,7 @@ npm run pack:cli
 `pack:cli` construit le paquet d'installation (`install.sh`, `install.ps1` en UTF-8 avec BOM, contrôlé à la construction). Essai isolé : dézipper puis `HOME=$(mktemp -d) sh install.sh`, puis vérifier `HOME=… claude mcp get api-publiques-fr` (« Connected »). `install.ps1` n'a pas encore été exécuté sur un vrai Windows.
 
 ```bash
-PUBLIC_URL=http://localhost:8080 SERVER_SECRET=$(openssl rand -base64 48) npm run start:remote
+PUBLIC_URL=http://localhost:8080 SERVER_SECRET=$(openssl rand -base64 48) ACCESS_CODES="dev:<empreinte>" npm run start:remote
 ```
 
 ```bash

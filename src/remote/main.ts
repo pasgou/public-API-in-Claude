@@ -1,11 +1,15 @@
 #!/usr/bin/env node
 /**
  * Serveur distant (Streamable HTTP) pour les connecteurs personnalisés Claude : claude.ai, Desktop, mobile, Cowork.
+ * Utilisable aussi par tout autre client MCP (OAuth avec découverte et enregistrement dynamique, ou jeton personnel).
  * Variables : PUBLIC_URL (https://hôte public, sans /mcp), SERVER_SECRET (≥ 32 octets base64url), PORT (8080),
+ * ACCESS_CODES (codes d'accès autorisés, voir access.ts ; vide = aucune connexion possible),
  * CIMD_TRUSTED_HOSTS (hôtes autorisés à publier un document client CIMD ; défaut claude.ai,claude.com),
- * RATE_LIMIT_OAUTH (requêtes/min par IP sur les pages OAuth, défaut 30), RATE_LIMIT_MCP (requêtes/min par jeton, défaut 120),
- * RATE_LIMIT_MCP_ANON (requêtes/min par IP sans jeton, défaut 600).
- * Aucune donnée sensible n'est journalisée (ni en-tête Authorization, ni identifiant).
+ * RATE_LIMIT_OAUTH (requêtes/min par IP sur les pages OAuth, défaut 30), RATE_LIMIT_MCP (requêtes/min par connexion,
+ * défaut 120), RATE_LIMIT_MCP_IP (requêtes/min par IP avant authentification, défaut 600),
+ * QUOTA_JOUR (appels d'outils par connexion et par jour, défaut 2000).
+ * Journal : identifiant du code d'accès, identifiant de connexion et nom de l'outil ; jamais d'en-tête Authorization,
+ * de code, de clé ni d'argument d'outil.
  */
 import { fileURLToPath } from "node:url";
 import express from "express";
@@ -22,10 +26,11 @@ import {
 } from "@modelcontextprotocol/server";
 import { type Credentials, env } from "../config.js";
 import { createServer, VERSION } from "../server.js";
-import { authorizeGet, authorizePost, readAccessToken, register, token, type OAuthSettings } from "./oauth.js";
+import { initAccess } from "./access.js";
+import { authorizeGet, authorizePost, jetonGet, jetonPost, readAccessToken, register, token, type OAuthSettings } from "./oauth.js";
 import { homePage } from "./pages.js";
-import { lazyAuthGate, MODULE_SCOPES } from "./gate.js";
-import { byIp, byToken, rateLimit } from "./ratelimit.js";
+import { MODULE_SCOPES } from "./gate.js";
+import { byConnection, byIp, dailyToolQuota, rateLimit, toolCalls } from "./ratelimit.js";
 import { initSecret } from "./seal.js";
 
 const publicUrl = env("PUBLIC_URL")?.replace(/\/$/, "");
@@ -35,6 +40,13 @@ if (!publicUrl || !secret) {
   process.exit(1);
 }
 initSecret(secret);
+try {
+  const n = initAccess(env("ACCESS_CODES"));
+  console.error(n ? `Codes d'accès : ${n} entrée(s).` : "ACCESS_CODES vide : aucune connexion ne peut être autorisée.");
+} catch (e) {
+  console.error((e as Error).message);
+  process.exit(1);
+}
 const issuer = new URL(publicUrl);
 const insecure = issuer.protocol !== "https:";
 if (insecure && !["localhost", "127.0.0.1"].includes(issuer.hostname)) {
@@ -65,8 +77,8 @@ const oauthMetadata = {
 const verifier: OAuthTokenVerifier = {
   async verifyAccessToken(t): Promise<AuthInfo> {
     const g = readAccessToken(t);
-    if (!g) throw new OAuthError(OAuthErrorCode.InvalidToken, "Jeton invalide ou expiré");
-    return { token: t, clientId: g.cid, scopes: g.sc ? g.sc.split(" ") : [], expiresAt: g.exp, resource: new URL(g.rs), extra: { creds: g.c, iat: g.iat } };
+    if (!g) throw new OAuthError(OAuthErrorCode.InvalidToken, "Jeton invalide, expiré ou révoqué");
+    return { token: t, clientId: g.cid, scopes: g.sc ? g.sc.split(" ") : [], expiresAt: g.exp, resource: new URL(g.rs), extra: { creds: g.c, iat: g.iat, u: g.u, sid: g.sid } };
   },
 };
 
@@ -99,15 +111,24 @@ app.post("/register", oauthLimit, register);
 app.get("/authorize", oauthLimit, (req, res) => void authorizeGet(req, res, settings));
 app.post("/authorize", oauthLimit, sameOrigin, (req, res) => void authorizePost(req, res, settings));
 app.post("/token", oauthLimit, (req, res) => token(req, res, settings));
+// Jeton personnel pour les clients MCP sans OAuth (en-tête Authorization fixe).
+app.get("/jeton", oauthLimit, (req, res) => jetonGet(req, res, settings));
+app.post("/jeton", oauthLimit, sameOrigin, (req, res) => void jetonPost(req, res, settings));
 
 const handler = createMcpHandler(({ authInfo }) => createServer((authInfo?.extra?.creds as Credentials | undefined) ?? {}, { allModules: true }));
 const nodeHandler = toNodeHandler(handler);
 const prmUrl = getOAuthProtectedResourceMetadataUrl(mcpUrl);
+// Jeton obligatoire pour tout appel (y compris initialize et tools/list) : sans jeton, 401 + WWW-Authenticate, et le
+// client (Claude ou autre) lance la connexion OAuth. Jeton invalide, expiré ou dont le code d'accès est révoqué : 401.
 const requireAuth = requireBearerAuth({ verifier, expectedResource: mcpUrl, resourceMetadataUrl: prmUrl });
-// Jeton facultatif : présent, il est vérifié (401 si invalide ou expiré, Claude le rafraîchit) ; absent, accès aux outils libres.
-const optionalAuth: express.RequestHandler = (req, res, next) => (req.headers.authorization ? requireAuth(req, res, next) : next());
-const mcpLimit = rateLimit((req) => Number(req.headers.authorization ? (env("RATE_LIMIT_MCP") ?? 120) : (env("RATE_LIMIT_MCP_ANON") ?? 600)), byToken);
-app.all("/mcp", mcpLimit, optionalAuth, lazyAuthGate(prmUrl), (req, res) => void nodeHandler(req, res, req.body));
+const ipLimit = rateLimit(Number(env("RATE_LIMIT_MCP_IP") ?? env("RATE_LIMIT_MCP_ANON") ?? 600), byIp);
+const connLimit = rateLimit(Number(env("RATE_LIMIT_MCP") ?? 120), byConnection);
+const quota = dailyToolQuota(Number(env("QUOTA_JOUR") ?? 2000), byConnection);
+const usage: express.RequestHandler = (req, _res, next) => {
+  for (const t of toolCalls(req.body)) console.error(`[appel] ${byConnection(req)} ${t.replace(/[^\w.-]/g, "").slice(0, 60)}`);
+  next();
+};
+app.all("/mcp", ipLimit, requireAuth, connLimit, quota, usage, (req, res) => void nodeHandler(req, res, req.body));
 
 const port = Number(env("PORT") ?? 8080);
 const server = app.listen(port, "0.0.0.0", () => console.error(`api-publiques-fr ${VERSION} (HTTP) — ${mcpUrl.href} — écoute sur le port ${port}`));
