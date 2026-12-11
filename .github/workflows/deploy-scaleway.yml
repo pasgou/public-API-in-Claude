@@ -139,6 +139,7 @@ jobs:
           ADMIN_CODES: ${{ secrets.ADMIN_CODES }}
           CODES_KEY: ${{ secrets.CODES_SCW_SECRET_KEY }}
           PROJECT_ID: ${{ secrets.SCW_DEFAULT_PROJECT_ID }}
+          SERVER_SECRET_GH: ${{ secrets.SERVER_SECRET }}
         run: |
           # Sans code administrateur, personne ne pourrait se connecter : arrêter avant de toucher au conteneur.
           if [ -z "$(echo "$ADMIN_CODES" | tr -d '[:space:]')" ]; then
@@ -148,12 +149,18 @@ jobs:
           # Une ligne par administrateur dans le secret GitHub ; une seule ligne (virgules) pour la variable Scaleway.
           CODES=$(echo "$ADMIN_CODES" | tr -s '[:space:],;' ',' | sed 's/^,//; s/,$//')
           echo "::add-mask::$CODES"
-          STORE=""
+          STORE=()
           if [ -n "$CODES_KEY" ]; then
-            STORE="secret-environment-variables.CODES_SCW_SECRET_KEY=$CODES_KEY environment-variables.CODES_SCW_PROJECT_ID=$PROJECT_ID"
+            STORE=(environment-variables.CODES_SCW_PROJECT_ID="$PROJECT_ID")
           else
             echo "::warning::Secret CODES_SCW_SECRET_KEY absent : la page /admin ne pourra pas créer de codes d'accès."
           fi
+          # Vérifie une valeur contre une empreinte argon2id renvoyée par l'API (les valeurs secrètes ne sont jamais relues).
+          pip install --quiet argon2-cffi > /dev/null
+          verifie() { HASH="$1" VAL="$2" python3 -c 'import os,sys
+          from argon2 import PasswordHasher
+          try: PasswordHasher().verify(os.environ["HASH"], os.environ["VAL"])
+          except Exception: sys.exit(1)'; }
           # Attend que le conteneur sorte des états transitoires (creating, pending, updating, deleting).
           wait_ct() {
             for i in $(seq 1 90); do
@@ -171,7 +178,8 @@ jobs:
             ID=$(scw -o json container container create namespace-id="$NS_ID" name="$CONTAINER_NAME" image="$IMAGE" \
               min-scale=1 max-scale=1 memory-limit-bytes="$MEMORY" mvcpu-limit="$MVCPU" port=8080 \
               privacy=public https-connections-only=true enable-default-public-endpoint=true $PROBE \
-              secret-environment-variables.SERVER_SECRET="$SECRET" secret-environment-variables.ADMIN_CODES="$CODES" $STORE region="$REGION" | jq -r .id)
+              secret-environment-variables.SERVER_SECRET="${SERVER_SECRET_GH:-$SECRET}" secret-environment-variables.ADMIN_CODES="$CODES" \
+              ${CODES_KEY:+secret-environment-variables.CODES_SCW_SECRET_KEY="$CODES_KEY"} "${STORE[@]}" region="$REGION" | jq -r .id)
             unset SECRET
             if [ -z "$ID" ] || [ "$ID" = "null" ]; then echo "::error::Création du conteneur échouée (voir l'erreur du CLI ci-dessus)"; exit 1; fi
             echo "Conteneur créé : $ID"
@@ -208,24 +216,46 @@ jobs:
             done
             [ "$DS" = "ready" ] || { echo "::error::Domaine $HOST toujours en état $DS après 10 minutes ; relancer plus tard."; exit 1; }
           fi
-          # La mise à jour ne modifie que les champs fournis : SERVER_SECRET (secret) est conservé ; ADMIN_CODES et
-          # CODES_SCW_SECRET_KEY reprennent la valeur des secrets GitHub. Variables ordinaires renvoyées à chaque déploiement.
+          # Variables secrètes. Constat du 11/12/2026 : une mise à jour qui mentionne des variables secrètes REMPLACE la
+          # liste entière (SERVER_SECRET avait disparu, conteneur en erreur « SERVER_SECRET requis »). On ne les envoie
+          # donc que si l'une d'elles manque ou a changé (vérification sur les empreintes argon2id de l'API), et alors
+          # toutes ensemble. SERVER_SECRET : secret GitHub SERVER_SECRET s'il existe (stable), sinon valeur actuelle
+          # conservée ; si elle doit être réécrite sans être connue, un nouveau secret est généré (reconnexion de tous).
+          CUR=$(scw -o json container container get "$ID" region="$REGION" | jq -c '.secret_environment_variables // {} | if type == "object" then . else {} end')
+          h() { echo "$CUR" | jq -r --arg k "$1" '.[$k] // empty'; }
+          CHANGE=""
+          H=$(h ADMIN_CODES); { [ -n "$H" ] && verifie "$H" "$CODES"; } || CHANGE="$CHANGE ADMIN_CODES"
+          if [ -n "$CODES_KEY" ]; then H=$(h CODES_SCW_SECRET_KEY); { [ -n "$H" ] && verifie "$H" "$CODES_KEY"; } || CHANGE="$CHANGE CODES_SCW_SECRET_KEY"; fi
+          H=$(h SERVER_SECRET)
+          NEW_SECRET=""
+          if [ -n "$SERVER_SECRET_GH" ]; then
+            { [ -n "$H" ] && verifie "$H" "$SERVER_SECRET_GH"; } || CHANGE="$CHANGE SERVER_SECRET"
+            NEW_SECRET="$SERVER_SECRET_GH"
+          elif [ -z "$H" ]; then
+            CHANGE="$CHANGE SERVER_SECRET"
+          fi
+          SECRETS=()
+          if [ -n "$CHANGE" ]; then
+            echo "Variables secrètes à écrire :$CHANGE"
+            if [ -z "$NEW_SECRET" ]; then
+              echo "::warning::SERVER_SECRET réécrit sans valeur connue : nouveau secret généré, tous les utilisateurs se reconnectent. Pour l'éviter, créer le secret GitHub SERVER_SECRET."
+              NEW_SECRET=$(openssl rand -base64 48 | tr '+/' '-_' | tr -d '=')
+            fi
+            echo "::add-mask::$NEW_SECRET"
+            SECRETS=(secret-environment-variables.SERVER_SECRET="$NEW_SECRET" secret-environment-variables.ADMIN_CODES="$CODES")
+            if [ -n "$CODES_KEY" ]; then SECRETS+=(secret-environment-variables.CODES_SCW_SECRET_KEY="$CODES_KEY"); fi
+          else
+            echo "Variables secrètes inchangées : non renvoyées."
+          fi
           scw container container update "$ID" image="$IMAGE" min-scale=1 max-scale=1 memory-limit-bytes="$MEMORY" mvcpu-limit="$MVCPU" $PROBE enable-default-public-endpoint=true \
             environment-variables.PUBLIC_URL="$URL" environment-variables.GIT_SHA="$(git rev-parse --short=12 HEAD)" \
-            secret-environment-variables.ADMIN_CODES="$CODES" $STORE region="$REGION" > /dev/null
-          # Garde-fou : SERVER_SECRET doit toujours figurer parmi les variables secrètes (clés seules, valeurs hachées).
-          wait_ct "$ID"
-          KEYS=$(scw -o json container container get "$ID" region="$REGION" | jq -r '[.secret_environment_variables[]?.key] | join(",")')
-          case ",$KEYS," in
-            *,SERVER_SECRET,*) ;;
-            *)
-              echo "::warning::SERVER_SECRET absent après la mise à jour : nouveau secret généré (tous les utilisateurs se reconnectent)."
-              SECRET=$(openssl rand -base64 48 | tr '+/' '-_' | tr -d '=')
-              echo "::add-mask::$SECRET"
-              scw container container update "$ID" secret-environment-variables.SERVER_SECRET="$SECRET" region="$REGION" > /dev/null
-              unset SECRET
-              ;;
-          esac
+            "${STORE[@]}" "${SECRETS[@]}" region="$REGION" > /dev/null
+          unset NEW_SECRET SECRETS
+          # Contrôle : SERVER_SECRET présent après la mise à jour.
+          wait_ct "$ID" || true
+          KEYS=$(scw -o json container container get "$ID" region="$REGION" | jq -r '.secret_environment_variables // {} | if type == "object" then keys | join(",") else "inconnu" end')
+          echo "Variables secrètes présentes : $KEYS"
+          case ",$KEYS," in *,SERVER_SECRET,*|,inconnu,) ;; *) echo "::error::SERVER_SECRET absent après la mise à jour"; exit 1 ;; esac
           echo "id=$ID" >> "$GITHUB_OUTPUT"
           echo "url=$URL" >> "$GITHUB_OUTPUT"
           echo "endpoint=$ENDPOINT" >> "$GITHUB_OUTPUT"
