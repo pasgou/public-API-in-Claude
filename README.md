@@ -179,12 +179,16 @@ PUBLIC_URL=http://localhost:8080 SERVER_SECRET=$(openssl rand -base64 48) ADMIN_
 ```
 
 ```bash
-npm run e2e:remote
+BASE=http://localhost:8080 ADMIN_CODE=<code de 16 caractères> npm run e2e:remote
 ```
 
-Choix techniques : TypeScript, SDK MCP v2 (`@modelcontextprotocol/server`), transports stdio (local) et Streamable HTTP (distant) ; réponses en JSON compact élagué (valeurs vides retirées, HTML converti en texte, textes longs par fenêtres de 20 000 caractères avec paramètre `debut`) ; 4 tentatives avec attente exponentielle sur erreurs réseau, 429 (`Retry-After` respecté) et 502–504.
+```bash
+npx tsx scripts/test-acces.ts && npx tsx scripts/test-secret-manager.ts
+```
 
-Journal des versions : [docs/CHANGELOG.md](docs/CHANGELOG.md). Publication : workflow `Release` (tag `vX.Y.Z` ou lancement manuel). Guide utilisateur (configuration, tests de recette, dépannage) : [docs/GUIDE_UTILISATEUR.md](docs/GUIDE_UTILISATEUR.md). Sources documentaires et écarts constatés : [docs/SOURCES.md](docs/SOURCES.md). Feuille de route : [docs/ROADMAP.md](docs/ROADMAP.md).
+Choix techniques : TypeScript, SDK MCP v2 (`@modelcontextprotocol/server`), transports stdio (local) et Streamable HTTP (distant) ; réponses en JSON compact élagué (valeurs vides retirées, HTML converti en texte, textes longs par fenêtres de 20 000 caractères avec paramètre `debut`) ; 4 tentatives avec attente exponentielle sur erreurs réseau, 429 (`Retry-After` respecté) et 502–504 ; plafonds communs par service amont sous les quotas par IP.
+
+Journal des versions : [docs/CHANGELOG.md](docs/CHANGELOG.md). Publication : workflow `Release` (tag `vX.Y.Z` ou lancement manuel). Guide utilisateur (configuration, tests de recette, dépannage) : [docs/GUIDE_UTILISATEUR.md](docs/GUIDE_UTILISATEUR.md). Sources documentaires et écarts constatés : [docs/SOURCES.md](docs/SOURCES.md). Feuille de route : [docs/ROADMAP.md](docs/ROADMAP.md). Guide de construction d'un serveur MCP du même type (décisions, gabarits, pièges, liste de contrôle) : [docs/GUIDE_CONSTRUCTION_SERVEUR_MCP.md](docs/GUIDE_CONSTRUCTION_SERVEUR_MCP.md).
 
 ## Contributeur
 
