@@ -5,12 +5,12 @@
 Serveur distant réservé aux personnes autorisées. **Action requise avant déploiement : créer les secrets GitHub `ADMIN_CODES` et `CODES_SCW_SECRET_KEY` (README, « Contrôle d'accès ») ; tous les utilisateurs se reconnectent une fois avec un code d'accès.**
 
 - Code d'accès obligatoire sur la page de connexion, vérifié avant tout test d'identifiants : nominatif (`prenom.nom`) ou commun à une organisation (`org.nom`, pour les membres d'une organisation Claude Team). Sur un même navigateur, le code n'est pas redemandé à la reconnexion.
-- Page d'administration `/admin` (navigateur, sans terminal ni GitHub) : créer, remplacer, révoquer, réactiver, supprimer des codes, avec effet immédiat ; message prêt à envoyer ; suivi d'utilisation. Codes stockés sous forme d'empreintes dans Scaleway Secret Manager (ou un fichier). Administrateurs fixes dans `ADMIN_CODES` (code en clair accepté dans le secret, transmis à Scaleway comme variable secrète).
+- Page d'administration `/admin` (navigateur, sans terminal ni GitHub) : créer, remplacer, révoquer, réactiver, supprimer des codes, avec effet immédiat ; message prêt à envoyer ; suivi d'utilisation. Codes stockés sous forme d'empreintes dans Scaleway Secret Manager (ou un fichier). Administrateurs fixes dans le secret GitHub `ADMIN_CODES` (une ligne « identifiant:code » par administrateur ; le workflow en calcule les empreintes, seules transmises à Scaleway).
 - Jeton exigé pour tout appel `/mcp`, outils libres compris : fin de la connexion à la demande. Jetons antérieurs refusés.
 - Autres IA : enregistrement dynamique ouvert aux schémas privés d'applications natives (RFC 8252) ; page `/jeton` pour créer un jeton personnel (90 jours) destiné aux clients MCP sans OAuth (en-tête `Authorization: Bearer`).
 - Anti-abus : limites de débit par connexion, quota de 2 000 appels d'outils par connexion et par jour (`QUOTA_JOUR`), plafonds communs par service amont sous les quotas par IP publiés (attente de 20 s au plus, puis message explicite), journal d'usage par identifiant de code et de connexion, sans arguments.
 - Rafraîchissement ramené de 90 à 30 jours, glissant. Cookie de préremplissage : chemin `/`, contient l'identité du code vérifié.
-- Déploiement : arrêt si `ADMIN_CODES` est absent ; contrôle que `SERVER_SECRET` subsiste après la mise à jour du conteneur ; vérification que `/mcp` refuse tout appel sans jeton et que `/jeton` et `/admin` répondent.
+- Déploiement : arrêt si `ADMIN_CODES` est absent ou mal formé ; variables secrètes envoyées seulement si l'une manque ou a changé, et alors toutes ensemble (une mise à jour Scaleway remplace la liste entière : constat du 11/12/2026) ; secret GitHub `SERVER_SECRET` facultatif pour un secret de chiffrement stable ; contrôle que `SERVER_SECRET` subsiste après la mise à jour ; vérification que `/mcp` refuse tout appel sans jeton et que `/jeton` et `/admin` répondent.
 
 ## 0.9.1 – 08/12/2026
 

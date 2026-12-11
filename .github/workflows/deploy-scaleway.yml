@@ -146,9 +146,35 @@ jobs:
             echo "::error::Secret ADMIN_CODES absent ou vide : créer le secret (ligne « prenom.nom:code-choisi »), puis relancer."
             exit 1
           fi
-          # Une ligne par administrateur dans le secret GitHub ; une seule ligne (virgules) pour la variable Scaleway.
-          CODES=$(echo "$ADMIN_CODES" | tr -s '[:space:],;' ',' | sed 's/^,//; s/,$//')
-          echo "::add-mask::$CODES"
+          # Une ligne « identifiant:code » (ou « identifiant:empreinte ») par administrateur dans le secret GitHub.
+          # Le workflow calcule les empreintes : le conteneur ne reçoit jamais les codes en clair. Normalisation identique
+          # au serveur (src/remote/access.ts) : majuscules, lettres et chiffres seuls ; identifiant mis en minuscules.
+          CODES=$(python3 - <<'PY'
+          import hashlib, os, re, sys
+          out, err = [], []
+          for n, line in enumerate(os.environ["ADMIN_CODES"].replace("\r", "").split("\n"), 1):
+              line = line.strip()
+              if not line:
+                  continue
+              if ":" not in line:
+                  err.append(f"ligne {n} : séparateur « : » absent (attendu identifiant:code)"); continue
+              ident, code = (x.strip() for x in line.split(":", 1))
+              ident = ident.lower()
+              if not re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,39}", ident):
+                  err.append(f"ligne {n} : identifiant invalide (minuscules sans accent, chiffres, point, tiret, tiret bas ; 40 caractères au plus)"); continue
+              if re.fullmatch(r"[0-9a-fA-F]{64}", code):
+                  out.append(f"{ident}:{code.lower()}"); continue
+              norm = re.sub(r"[^A-Z0-9]", "", code.upper())
+              if len(norm) < 16:
+                  err.append(f"ligne {n} : code trop court ({len(norm)} lettres ou chiffres hors ponctuation ; 16 au moins)"); continue
+              out.append(f"{ident}:{hashlib.sha256(norm.encode()).hexdigest()}")
+          for e in err:
+              print(f"::error::Secret ADMIN_CODES, {e}", file=sys.stderr)
+          if err or not out:
+              sys.exit(1)
+          print(",".join(out))
+          PY
+          ) || { echo "::error::Corriger le secret ADMIN_CODES (une ligne « prenom.nom:code » par administrateur), puis relancer."; exit 1; }
           STORE=()
           if [ -n "$CODES_KEY" ]; then
             STORE=(environment-variables.CODES_SCW_PROJECT_ID="$PROJECT_ID")
