@@ -22,7 +22,7 @@ Tests automatisés (`scripts/test-acces.ts`, `scripts/remote-e2e.ts`) : OK le 11
 
 | # | Cas | Attendu | Statut |
 |---|---|---|---|
-| 9 | Connexion existante (antérieure à 0.10.0) | Refusée une fois ; reconnexion avec code d'accès, puis réponses normales | À tester |
+| 9 | Connexion existante (antérieure à 0.10.0) | Refusée une fois ; reconnexion avec code d'accès, puis réponses normales | OK (11/12/2026) : connecteur reconnecté avec un code, `apis_publiques_statut` et `bofip_rechercher` répondent (BOI-BIC-RICI-10-10) |
 | 10 | Page de connexion sans code, ou code faux, avec « Tester » | Message « code d'accès », aucun résultat de test d'identifiants | OK (automatisé) ; à confirmer en ligne |
 | 11 | Code valide saisi en minuscules ou avec espaces | Accepté | OK (automatisé) |
 | 12 | Reconnexion sur le même navigateur | Code non redemandé (« Accès déjà vérifié ») | OK (automatisé) ; à confirmer en ligne |
