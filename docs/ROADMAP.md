@@ -66,6 +66,18 @@ Un administrateur de client gère seulement les utilisateurs de son organisation
 - webhooks sortants : code créé, révoqué ou expiré, première connexion, quota atteint, vers Odoo (actions automatisées) ou tout autre outil ; signés HMAC, nouvelles tentatives en cas d'échec ;
 - correspondance avec Odoo : identifiant externe du partenaire ou du contrat sur chaque code.
 
+### Privatisation du dépôt GitHub
+
+Le dépôt reste public pour l'instant (décision du 11/12/2026). Le serveur en ligne et les déploiements ne dépendent pas de la visibilité du dépôt ; les points ci-dessous sont à traiter avant de le rendre privé.
+
+1. **Autre point de téléchargement pour les installeurs** (paquet `-cli.zip`, `.mcpb`, `.pkg` Mac) : les releases d'un dépôt privé ne sont téléchargeables que par ses membres. Trois options :
+   - un dépôt public dédié aux seules releases (le workflow Release y publie les fichiers) ;
+   - une page de téléchargement servie par le serveur lui-même (fichiers de la release, empreintes SHA-256, éventuellement réservée aux titulaires d'un code d'accès) ;
+   - une livraison via Odoo : téléchargement depuis le portail client, ou envoi après paiement.
+2. **Liens GitHub remplacés par khetys.com** : pied de page des pages du serveur (`src/remote/pages.ts`), manifeste du bundle (`mcpb/manifest.json`), User-Agent envoyé aux administrations (`src/config.ts`, identification recommandée par l'API Recherche d'entreprises : URL ou adresse de contact joignable).
+3. **Surveillance hors de GitHub selon le coût** : sur un dépôt privé, les minutes d'Actions sont décomptées (la surveillance toutes les 30 minutes en consommerait à elle seule environ 1 400 à 1 500 par mois ; quota de l'offre à vérifier). Solution idéalement facile à consulter : tableau de bord de l'hébergeur (Cockpit Scaleway) ou service de surveillance externe avec page d'état et alerte par courriel ; à défaut, fréquence réduite.
+4. **README et guide utilisateur** : procédure d'installation réécrite selon le point de téléchargement retenu (liens, vérification des empreintes, mises à jour).
+
 ## À faire
 
 - Évolution possible (écartée le 08/12/2026) : lien personnel de modification des identifiants sans reconnexion — suppose de conserver les clés chiffrées côté serveur (base de données Scaleway), donc d'abandonner le fonctionnement sans état.
