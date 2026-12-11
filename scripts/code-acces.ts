@@ -7,8 +7,8 @@
 import { generateCode, hashCode } from "../src/remote/access.js";
 
 const id = (process.argv[2] ?? "").trim().toLowerCase();
-if (!/^[a-z0-9][a-z0-9._-]{0,39}$/.test(id)) {
-  console.error("Usage : npm run code-acces -- <identifiant>   (minuscules, chiffres, . _ - ; 40 caractères au plus)");
+if (!/^[a-z0-9][a-z0-9._@+-]{0,63}$/.test(id)) {
+  console.error("Usage : npm run code-acces -- <identifiant>   (minuscules sans accent, chiffres, . _ - @ + ; 64 caractères au plus)");
   process.exit(1);
 }
 const code = generateCode();

@@ -19,7 +19,8 @@ import type { Backend, CodeRecord } from "./store.js";
 
 /** Alphabet sans caractères ambigus (0/O, 1/I/L). 16 caractères → 80 bits d'entropie. */
 const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-export const ID_PATTERN = /^[a-z0-9][a-z0-9._-]{0,39}$/;
+/** Identifiant : prenom.nom, org.nom ou adresse électronique ; minuscules sans accent, 64 caractères au plus. */
+export const ID_PATTERN = /^[a-z0-9][a-z0-9._@+-]{0,63}$/;
 const HASH = /^[0-9a-f]{64}$/;
 
 export type Identity = { u: string; k: string };

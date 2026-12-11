@@ -121,7 +121,7 @@ Code nominatif ou code d'organisation : un code commun est plus simple à diffus
 
 **Mise en place, une seule fois :**
 1. Choisir son code administrateur : 16 lettres ou chiffres aléatoires au moins (générateur d'un gestionnaire de mots de passe ; casse, espaces et tirets ignorés). Le conserver dans le gestionnaire.
-2. GitHub → Settings → Secrets and variables → Actions → New repository secret : `ADMIN_CODES`, valeur `prenom.nom:code-choisi` (une ligne par administrateur fixe ; identifiant sans accent, mis en minuscules ; espaces autour du « : » tolérés). Sans terminal : le workflow calcule l'empreinte de chaque code, et le conteneur ne reçoit que les empreintes. Une ligne invalide arrête le déploiement avant toute modification, avec son numéro (jamais sa valeur).
+2. GitHub → Settings → Secrets and variables → Actions → New repository secret : `ADMIN_CODES`, valeur `prenom.nom:code-choisi` (une ligne par administrateur fixe ; identifiant de type `prenom.nom` ou adresse électronique, sans accent ni espace, mis en minuscules ; espaces autour du « : » et guillemets tolérés). Sans terminal : le workflow calcule l'empreinte de chaque code, et le conteneur ne reçoit que les empreintes. Une ligne invalide arrête le déploiement avant toute modification, avec son numéro (jamais sa valeur).
 3. Console Scaleway → IAM : créer une application dédiée, lui donner les droits Secret Manager sur le projet (lecture, création de secrets et de versions, suppression de versions), générer une clé d'API ; enregistrer sa clé secrète dans le secret GitHub `CODES_SCW_SECRET_KEY`.
 4. Relancer le workflow « Deploy Scaleway ».
 

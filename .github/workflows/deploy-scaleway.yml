@@ -153,15 +153,21 @@ jobs:
           import hashlib, os, re, sys
           out, err = [], []
           for n, line in enumerate(os.environ["ADMIN_CODES"].replace("\r", "").split("\n"), 1):
-              line = line.strip()
+              # Tolérances : guillemets autour de la ligne, préfixe « ADMIN_CODES= » recopié par erreur.
+              line = line.strip().strip("\"'").strip()
+              if line.upper().startswith("ADMIN_CODES="):
+                  line = line.split("=", 1)[1].strip().strip("\"'").strip()
               if not line:
                   continue
               if ":" not in line:
                   err.append(f"ligne {n} : séparateur « : » absent (attendu identifiant:code)"); continue
               ident, code = (x.strip() for x in line.split(":", 1))
               ident = ident.lower()
-              if not re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,39}", ident):
-                  err.append(f"ligne {n} : identifiant invalide (minuscules sans accent, chiffres, point, tiret, tiret bas ; 40 caractères au plus)"); continue
+              if not re.fullmatch(r"[a-z0-9][a-z0-9._@+-]{0,63}", ident):
+                  # Diagnostic sans la valeur : nature des caractères refusés, longueur.
+                  bad = sorted({("espace" if c.isspace() else "accent ou lettre non ASCII" if not c.isascii() else f"« {c} »") for c in ident if not re.fullmatch(r"[a-z0-9._@+-]", c)})
+                  why = ", ".join(bad) if bad else ("vide" if not ident else "premier caractère « " + ident[0] + " »" if not re.fullmatch(r"[a-z0-9]", ident[0]) else f"{len(ident)} caractères")
+                  err.append(f"ligne {n} : identifiant invalide ({why}) ; autorisés : minuscules sans accent, chiffres, . _ - @ +, 64 caractères au plus"); continue
               if re.fullmatch(r"[0-9a-fA-F]{64}", code):
                   out.append(f"{ident}:{code.lower()}"); continue
               norm = re.sub(r"[^A-Z0-9]", "", code.upper())

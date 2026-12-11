@@ -95,8 +95,8 @@ function dashboard(res: Response, admin: Identity, base: string, o: { notice?: s
 <form method="post" action="/admin/deconnexion" style="display:inline"><button class="link" style="padding:0">Se déconnecter</button></form></p>
 ${o.error ? `<div class="card err">${esc(o.error)}</div>` : ""}${o.notice ? `<div class="card"><p style="margin:0">${esc(o.notice)}</p></div>` : ""}${o.card ?? ""}${etat}
 <form method="post" action="/admin/creer" class="card"><h2 style="margin-top:0">Créer un code</h2>
-<label for="id">Identifiant</label><input id="id" name="id" type="text" required pattern="[a-z0-9][a-z0-9._\\-]{0,39}" placeholder="prenom.nom ou org.nom-de-l-organisation" spellcheck="false">
-<p class="hint">Minuscules, chiffres, point, tiret, tiret bas ; 40 caractères au plus. Apparaît dans le journal du serveur et sur cette page.</p>
+<label for="id">Identifiant</label><input id="id" name="id" type="text" required maxlength="64" placeholder="prenom.nom, adresse électronique ou org.nom-de-l-organisation" spellcheck="false">
+<p class="hint">Minuscules sans accent, chiffres, point, tiret, tiret bas, @ et + ; 64 caractères au plus. Apparaît dans le journal du serveur et sur cette page.</p>
 <label>Type</label><div class="row" style="margin-top:0"><input type="radio" id="tp" name="type" value="personne" checked><label for="tp">Personne (code personnel)</label></div>
 <div class="row" style="margin-top:4px"><input type="radio" id="to" name="type" value="organisation"><label for="to">Organisation (code commun aux membres, par exemple une organisation Claude Team ; identifiant préfixé « org. »)</label></div>
 <div class="row"><input type="checkbox" id="ad" name="admin"><label for="ad">Administrateur (accès à cette page)</label></div>
@@ -153,7 +153,7 @@ export function adminRoutes(base: string) {
       const type = b.type === "organisation" ? "organisation" : "personne";
       let id = field(b.id).toLowerCase();
       if (type === "organisation" && !id.startsWith("org.")) id = `org.${id}`;
-      if (!ID_PATTERN.test(id)) throw new Error("Identifiant invalide : minuscules, chiffres, point, tiret, tiret bas ; 40 caractères au plus.");
+      if (!ID_PATTERN.test(id)) throw new Error("Identifiant invalide : minuscules sans accent, chiffres, point, tiret, tiret bas, @ et + ; 64 caractères au plus.");
       if (fixedAdminIds().includes(id)) throw new Error(`« ${id} » est un administrateur fixe (ADMIN_CODES) : choisir un autre identifiant.`);
       const expire = field(b.expire);
       if (expire && !/^\d{4}-\d{2}-\d{2}$/.test(expire)) throw new Error("Date d'expiration invalide.");
