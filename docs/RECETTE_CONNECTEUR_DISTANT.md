@@ -32,8 +32,8 @@ Tests automatisés (`scripts/test-acces.ts`, `scripts/remote-e2e.ts`) : OK le 11
 | 16 | Autre IA avec OAuth (enregistrement dynamique) | Page de connexion Khétys, puis outils utilisables | À tester avec le client retenu |
 | 17 | Client sans OAuth avec jeton personnel `/jeton` | Outils utilisables avec l'en-tête `Authorization: Bearer` | OK (automatisé) ; à tester avec le client retenu |
 | 18 | Quota journalier atteint | Message « Quota journalier atteint » transmis à l'IA | OK (automatisé, `QUOTA_JOUR=3`) |
-| 19 | /admin : connexion avec code administrateur fixe, création d'un code personne et d'un code organisation | Code affiché une fois avec message prêt à envoyer ; code utilisateur refusé sur /admin | OK (automatisé, stockage fichier) ; à tester en ligne |
-| 20 | Premier code créé en production | Secret `api-publiques-fr-codes` créé dans Secret Manager ; code utilisable après redémarrage du conteneur | À tester |
+| 19 | /admin : connexion avec code administrateur fixe, création d'un code personne et d'un code organisation | Code affiché une fois avec message prêt à envoyer ; code utilisateur refusé sur /admin | OK (automatisé, stockage fichier) ; connexion et création en ligne OK (11/12/2026) |
+| 20 | Premier code créé en production | Secret `api-publiques-fr-codes` créé dans Secret Manager ; code utilisable après redémarrage du conteneur | Secret créé : OK (11/12/2026) ; maintien après redémarrage à vérifier au prochain déploiement |
 | 21 | Remplacement d'un code | Ancien code et ses connexions refusés, nouveau code accepté | OK (automatisé) |
 | 22 | Code avec date d'expiration passée | Refusé ; présenté dans « Codes révoqués ou expirés » | OK (unitaire) |
 
