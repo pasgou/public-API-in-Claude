@@ -1,8 +1,10 @@
 /**
  * Test de bout en bout du serveur distant : simule le parcours de Claude ou d'une autre IA (DCR → /authorize → page de
  * connexion avec code d'accès → code → /token → appel MCP authentifié → refresh), puis le jeton personnel (/jeton).
- * Usage : CODE=$(…) ; PUBLIC_URL=http://localhost:8080 SERVER_SECRET=… ACCESS_CODES="e2e:<empreinte de CODE>" node dist/remote/main.js &
- * puis BASE=http://localhost:8080 CODE=… npx tsx scripts/remote-e2e.ts
+ * Commence par la page /admin : connexion administrateur, création du code d'accès utilisé ensuite ; finit par sa
+ * révocation (effet immédiat).
+ * Usage : PUBLIC_URL=http://localhost:8080 SERVER_SECRET=… ADMIN_CODES="admin:<code>" CODES_FILE=/tmp/codes.json node dist/remote/main.js &
+ * puis BASE=http://localhost:8080 ADMIN_CODE=<code> npx tsx scripts/remote-e2e.ts
  */
 import { strict as assert } from "node:assert";
 import { createHash, randomBytes } from "node:crypto";
@@ -12,8 +14,29 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 const BASE = process.env.BASE ?? "http://localhost:8080";
 const REDIRECT = "http://localhost:3118/callback";
 const ok = (m: string) => console.error(`✓ ${m}`);
-const CODE = process.env.CODE ?? "";
-assert.ok(CODE, "variable CODE (code d'accès déclaré dans ACCESS_CODES du serveur) requise");
+const ADMIN_CODE = process.env.ADMIN_CODE ?? "";
+assert.ok(ADMIN_CODE, "variable ADMIN_CODE (code déclaré dans ADMIN_CODES du serveur) requise");
+
+// 0. Administration : connexion, création d'un code d'accès
+const formPost = (path: string, body: Record<string, string>, cookie?: string) =>
+  fetch(`${BASE}${path}`, { method: "POST", redirect: "manual", headers: { "Content-Type": "application/x-www-form-urlencoded", ...(cookie ? { Cookie: cookie } : {}) }, body: new URLSearchParams(body) });
+assert.match(await (await fetch(`${BASE}/admin`)).text(), /Code administrateur/);
+assert.equal((await formPost("/admin/connexion", { code: "APF-AAAA-AAAA-AAAA-AAAA" })).status, 401);
+assert.equal((await formPost("/admin/creer", { id: "intrus" })).status, 401, "création sans session acceptée");
+const login = await formPost("/admin/connexion", { code: ADMIN_CODE });
+assert.equal(login.status, 303);
+const adminCookie = (login.headers.getSetCookie?.() ?? []).map((c) => c.split(";")[0]).find((c) => c.startsWith("apf_admin="))!;
+assert.ok(adminCookie, "session administrateur absente");
+const created = await (await formPost("/admin/creer", { id: "e2e", type: "personne", note: "test de bout en bout" }, adminCookie)).text();
+const CODE = created.match(/APF(-[A-Z2-9]{4}){4}/)?.[0];
+assert.ok(CODE, "code créé non affiché");
+assert.ok(created.includes(`${BASE}/mcp`) && created.includes(`${BASE}/jeton`), "message prêt à envoyer incomplet");
+assert.ok(/existe déjà/.test(await (await formPost("/admin/creer", { id: "e2e" }, adminCookie)).text()), "doublon accepté");
+const orgPage = await (await formPost("/admin/creer", { id: "cabinet", type: "organisation" }, adminCookie)).text();
+const ORG = orgPage.match(/APF(-[A-Z2-9]{4}){4}/)![0];
+assert.ok(orgPage.includes("org.cabinet") && /commun à votre organisation/.test(orgPage));
+assert.equal((await formPost("/admin/connexion", { code: CODE })).status, 401, "code utilisateur accepté comme administrateur");
+ok("administration : connexion, création de codes (personne, organisation), refus sans droit");
 
 // 1. Sans jeton : tout appel est refusé (401 + WWW-Authenticate), y compris initialize et les outils libres
 const rpc = (method: string, params: object, token?: string) =>
@@ -129,4 +152,21 @@ assert.equal((await viaJeton.listTools()).tools.length, 32);
 await viaJeton.close();
 assert.equal((await tok({ grant_type: "refresh_token", refresh_token: personnel!, client_id })).status, 400, "jeton personnel accepté comme jeton de rafraîchissement");
 ok("jeton personnel : utilisable en en-tête Authorization, non rafraîchissable");
+
+// 8. Code d'organisation : deux membres, deux connexions distinctes
+const rjo = await fetch(`${BASE}/jeton`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ form: formJ, action: "autoriser", access_code: ORG }) });
+assert.ok(/<textarea[^>]*>[^<]+<\/textarea>/.test(await rjo.text()), "code d'organisation refusé");
+ok("code d'organisation accepté");
+
+// 9. Révocation depuis /admin : effet immédiat sur tous les jetons du code
+assert.equal((await rpc("tools/list", {}, personnel)).status, 200);
+const rev = await (await formPost("/admin/revoquer", { id: "e2e" }, adminCookie)).text();
+assert.ok(/révoqué/.test(rev));
+assert.equal((await rpc("tools/list", {}, personnel)).status, 401, "jeton personnel accepté après révocation");
+assert.equal((await rpc("tools/list", {}, t2.access_token)).status, 401, "jeton OAuth accepté après révocation");
+assert.equal((await tok({ grant_type: "refresh_token", refresh_token: t2.refresh_token, client_id })).status, 400, "rafraîchissement accepté après révocation");
+const rempl = await (await formPost("/admin/remplacer", { id: "e2e" }, adminCookie)).text();
+const CODE2 = rempl.match(/APF(-[A-Z2-9]{4}){4}/)![0];
+assert.notEqual(CODE2, CODE);
+ok("révocation immédiate (jetons OAuth, jeton personnel, rafraîchissement), réactivation par nouveau code");
 console.error("E2E distant OK");

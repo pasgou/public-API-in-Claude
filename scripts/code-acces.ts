@@ -1,9 +1,8 @@
 /**
- * Génère un code d'accès au serveur distant.
- * Usage : npm run code-acces -- prenom.nom      (une personne)
- *         npm run code-acces -- org.copagex     (un code commun à une organisation)
- * Remettre le code à la personne par un canal sûr ; ajouter la ligne « identifiant:empreinte » au secret
- * ACCESS_CODES (GitHub → Settings → Secrets and variables → Actions), puis relancer le déploiement.
+ * Génère un code administrateur fixe (amorçage de la page /admin ; les autres codes se créent sur cette page).
+ * Usage : npm run code-acces -- prenom.nom
+ * Ajouter la ligne « identifiant:empreinte » au secret ADMIN_CODES (GitHub → Settings → Secrets and variables →
+ * Actions), puis relancer le déploiement.
  */
 import { generateCode, hashCode } from "../src/remote/access.js";
 
@@ -13,5 +12,5 @@ if (!/^[a-z0-9][a-z0-9._-]{0,39}$/.test(id)) {
   process.exit(1);
 }
 const code = generateCode();
-console.log(`Code à remettre à « ${id} » (affiché une seule fois) :\n\n  ${code}\n`);
-console.log(`Entrée à ajouter au secret ACCESS_CODES :\n\n  ${id}:${hashCode(code)}\n`);
+console.log(`Code administrateur de « ${id} » (affiché une seule fois, à conserver dans un gestionnaire de mots de passe) :\n\n  ${code}\n`);
+console.log(`Entrée à ajouter au secret ADMIN_CODES :\n\n  ${id}:${hashCode(code)}\n`);

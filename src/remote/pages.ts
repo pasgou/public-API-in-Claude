@@ -3,7 +3,7 @@ import type { Credentials } from "../config.js";
 import type { Check } from "./check.js";
 import { modules } from "../tools/statut.js";
 
-const esc = (s: unknown) =>
+export const esc = (s: unknown) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 /** Charte Khétys (skill charte-documentaire) : brun #AF6422, orange #F28B30, crème #F7EFE8, encre #111827, Lato. */
@@ -27,7 +27,7 @@ h1{font-size:1.6rem;color:var(--ancre);margin:0 0 4px}h2{font-size:1.1rem;color:
 .sub{color:var(--gris);margin:0 0 24px}
 .card{background:#fff;border:1px solid var(--ligne);border-radius:4px;padding:20px;margin:16px 0}
 label{display:block;font-weight:700;margin:14px 0 4px}
-input[type=text],input[type=password]{width:100%;padding:10px 12px;border:1px solid var(--ligne);border-radius:4px;background:#fff;color:var(--encre);font:inherit}
+input[type=text],input[type=password],input[type=date],textarea{width:100%;padding:10px 12px;border:1px solid var(--ligne);border-radius:4px;background:#fff;color:var(--encre);font:inherit}
 input:focus{outline:2px solid var(--accent);outline-offset:1px}
 .hint{color:var(--gris);font-size:.9rem;margin:4px 0 0}.row{display:flex;gap:8px;align-items:center;margin-top:12px}.row label{margin:0;font-weight:400}
 .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}
@@ -36,7 +36,7 @@ button.primary{background:var(--ancre);color:#fff;font-weight:700}button.link{bo
 table{width:100%;border-collapse:collapse;font-size:.95rem}th{background:var(--ancre);color:#fff;text-align:left;padding:8px 6px}
 td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--ligne);vertical-align:top}tr:nth-child(odd) td{background:#FBF8F5}
 td:not(:last-child){white-space:nowrap}td:last-child{overflow-wrap:anywhere}
-.modules td{white-space:normal;overflow-wrap:normal}.modules td:last-child{width:38%}
+.modules td{white-space:normal;overflow-wrap:normal}.admin td{white-space:normal;overflow-wrap:break-word}.modules td:last-child{width:38%}
 .ok{color:var(--ok);font-weight:700}.warn{color:var(--ancre);font-weight:700}.ko{color:var(--ko);font-weight:700}.err{border-color:var(--ko);color:var(--ko)}
 code,.url{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.9rem;background:var(--teinte);padding:2px 6px;border-radius:4px;word-break:break-all}
 .url{display:block;padding:10px 12px;margin:8px 0}a{color:var(--ancre)}ol{padding-left:20px}
@@ -53,7 +53,7 @@ label[for^=t-] .puce{border:1px solid currentColor}
 footer{color:var(--gris);font-size:.8rem;margin-top:40px;text-align:center}footer b{color:var(--ancre)}
 `;
 
-const layout = (title: string, body: string, note = "Les identifiants saisis sont chiffrés dans vos jetons de connexion ; le serveur ne les conserve pas.") => `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+export const layout = (title: string, body: string, note = "Les identifiants saisis sont chiffrés dans vos jetons de connexion ; le serveur ne les conserve pas.") => `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><link rel="icon" href="/static/logo-khetys.png"><title>${esc(title)}</title><style>${CSS}</style></head><body>
 <div class="vague-haut"></div><div class="vague-bas"></div><div class="page">
 <header><a href="/"><img src="/static/logo-khetys.png" alt="Khétys"></a><div class="baseline">Éveil et Formation à la Gestion d'Entreprise</div></header><div class="filet"></div>

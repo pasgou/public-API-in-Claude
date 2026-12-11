@@ -4,12 +4,15 @@
 #
 # Prérequis (une fois) — Settings → Secrets and variables → Actions :
 #   Secrets   : SCW_ACCESS_KEY, SCW_SECRET_KEY, SCW_DEFAULT_PROJECT_ID, SCW_DEFAULT_ORGANIZATION_ID,
-#               ACCESS_CODES (codes d'accès autorisés, lignes « identifiant:empreinte » produites par
-#               `npm run code-acces -- prenom.nom` ; obligatoire depuis la v0.10.0). Les empreintes ne permettent pas de
-#               retrouver les codes (80 bits aléatoires) : elles sont passées en variable d'environnement ordinaire, ce qui
-#               évite toute modification des secrets Scaleway (SERVER_SECRET) lors des mises à jour. Le secret GitHub garde
-#               la liste des identifiants hors du dépôt public.
-#               Ajouter, retirer ou remplacer un code = modifier ce secret puis relancer ce workflow (Run workflow).
+#               ADMIN_CODES (obligatoire depuis la v0.10.0) : code(s) administrateur(s) de la page /admin, une ligne
+#                 « identifiant:code » par administrateur (code de 16 lettres ou chiffres aléatoires au moins, par exemple
+#                 tiré d'un gestionnaire de mots de passe), ou « identifiant:empreinte » (npm run code-acces).
+#               CODES_SCW_SECRET_KEY (recommandé) : clé secrète d'une clé d'API Scaleway limitée à Secret Manager sur le
+#                 projet ; le serveur y stocke les empreintes des codes créés depuis /admin. Sans elle, /admin ne peut pas
+#                 créer de codes.
+#               Les deux sont transmis à Scaleway comme variables secrètes. L'API de mise à jour conserve les variables
+#               secrètes non mentionnées (SDK scaleway-sdk-go, UpdateContainerRequest) : SERVER_SECRET reste intact.
+#               Les codes des utilisateurs se gèrent ensuite sur https://<serveur>/admin, sans redéploiement.
 #   Variables : PUBLIC_URL (facultatif : https://domaine-personnalisé ; défaut = adresse fournie par Scaleway).
 #               Avec PUBLIC_URL, créer d'abord le CNAME du domaine vers l'adresse Scaleway : le workflow rattache le domaine.
 # Premier lancement : crée le registre privé, l'espace de conteneurs et le conteneur (min/max 1 instance,
@@ -133,15 +136,24 @@ jobs:
           IMAGE: ${{ steps.registry.outputs.image }}
           NS_ID: ${{ steps.ns.outputs.id }}
           PUBLIC_URL_VAR: ${{ vars.PUBLIC_URL }}
-          ACCESS_CODES: ${{ secrets.ACCESS_CODES }}
+          ADMIN_CODES: ${{ secrets.ADMIN_CODES }}
+          CODES_KEY: ${{ secrets.CODES_SCW_SECRET_KEY }}
+          PROJECT_ID: ${{ secrets.SCW_DEFAULT_PROJECT_ID }}
         run: |
-          # Sans codes d'accès, le serveur ne délivrerait aucune connexion : arrêter avant de toucher au conteneur.
-          if [ -z "$(echo "$ACCESS_CODES" | tr -d '[:space:]')" ]; then
-            echo "::error::Secret ACCESS_CODES absent ou vide : générer les codes (npm run code-acces -- prenom.nom), créer le secret, puis relancer."
+          # Sans code administrateur, personne ne pourrait se connecter : arrêter avant de toucher au conteneur.
+          if [ -z "$(echo "$ADMIN_CODES" | tr -d '[:space:]')" ]; then
+            echo "::error::Secret ADMIN_CODES absent ou vide : créer le secret (ligne « prenom.nom:code-choisi »), puis relancer."
             exit 1
           fi
-          # Une ligne par code dans le secret GitHub ; une seule ligne (virgules) pour la variable Scaleway.
-          CODES=$(echo "$ACCESS_CODES" | tr -s '[:space:],;' ',' | sed 's/^,//; s/,$//')
+          # Une ligne par administrateur dans le secret GitHub ; une seule ligne (virgules) pour la variable Scaleway.
+          CODES=$(echo "$ADMIN_CODES" | tr -s '[:space:],;' ',' | sed 's/^,//; s/,$//')
+          echo "::add-mask::$CODES"
+          STORE=""
+          if [ -n "$CODES_KEY" ]; then
+            STORE="secret-environment-variables.CODES_SCW_SECRET_KEY=$CODES_KEY environment-variables.CODES_SCW_PROJECT_ID=$PROJECT_ID"
+          else
+            echo "::warning::Secret CODES_SCW_SECRET_KEY absent : la page /admin ne pourra pas créer de codes d'accès."
+          fi
           # Attend que le conteneur sorte des états transitoires (creating, pending, updating, deleting).
           wait_ct() {
             for i in $(seq 1 90); do
@@ -159,7 +171,7 @@ jobs:
             ID=$(scw -o json container container create namespace-id="$NS_ID" name="$CONTAINER_NAME" image="$IMAGE" \
               min-scale=1 max-scale=1 memory-limit-bytes="$MEMORY" mvcpu-limit="$MVCPU" port=8080 \
               privacy=public https-connections-only=true enable-default-public-endpoint=true $PROBE \
-              secret-environment-variables.SERVER_SECRET="$SECRET" environment-variables.ACCESS_CODES="$CODES" region="$REGION" | jq -r .id)
+              secret-environment-variables.SERVER_SECRET="$SECRET" secret-environment-variables.ADMIN_CODES="$CODES" $STORE region="$REGION" | jq -r .id)
             unset SECRET
             if [ -z "$ID" ] || [ "$ID" = "null" ]; then echo "::error::Création du conteneur échouée (voir l'erreur du CLI ci-dessus)"; exit 1; fi
             echo "Conteneur créé : $ID"
@@ -196,11 +208,24 @@ jobs:
             done
             [ "$DS" = "ready" ] || { echo "::error::Domaine $HOST toujours en état $DS après 10 minutes ; relancer plus tard."; exit 1; }
           fi
-          # La mise à jour ne modifie que les champs fournis : SERVER_SECRET (secret) est conservé. Les variables
-          # ordinaires sont toutes renvoyées à chaque déploiement ; ACCESS_CODES reprend la valeur du secret GitHub.
+          # La mise à jour ne modifie que les champs fournis : SERVER_SECRET (secret) est conservé ; ADMIN_CODES et
+          # CODES_SCW_SECRET_KEY reprennent la valeur des secrets GitHub. Variables ordinaires renvoyées à chaque déploiement.
           scw container container update "$ID" image="$IMAGE" min-scale=1 max-scale=1 memory-limit-bytes="$MEMORY" mvcpu-limit="$MVCPU" $PROBE enable-default-public-endpoint=true \
             environment-variables.PUBLIC_URL="$URL" environment-variables.GIT_SHA="$(git rev-parse --short=12 HEAD)" \
-            environment-variables.ACCESS_CODES="$CODES" region="$REGION" > /dev/null
+            secret-environment-variables.ADMIN_CODES="$CODES" $STORE region="$REGION" > /dev/null
+          # Garde-fou : SERVER_SECRET doit toujours figurer parmi les variables secrètes (clés seules, valeurs hachées).
+          wait_ct "$ID"
+          KEYS=$(scw -o json container container get "$ID" region="$REGION" | jq -r '[.secret_environment_variables[]?.key] | join(",")')
+          case ",$KEYS," in
+            *,SERVER_SECRET,*) ;;
+            *)
+              echo "::warning::SERVER_SECRET absent après la mise à jour : nouveau secret généré (tous les utilisateurs se reconnectent)."
+              SECRET=$(openssl rand -base64 48 | tr '+/' '-_' | tr -d '=')
+              echo "::add-mask::$SECRET"
+              scw container container update "$ID" secret-environment-variables.SERVER_SECRET="$SECRET" region="$REGION" > /dev/null
+              unset SECRET
+              ;;
+          esac
           echo "id=$ID" >> "$GITHUB_OUTPUT"
           echo "url=$URL" >> "$GITHUB_OUTPUT"
           echo "endpoint=$ENDPOINT" >> "$GITHUB_OUTPUT"
@@ -232,6 +257,7 @@ jobs:
             [ "$C" = 401 ] || { echo "::error::Appel sans jeton accepté (HTTP $C) : le serveur n'est pas protégé"; exit 1; }
           done
           test "$(curl -s -o /dev/null -w '%{http_code}' "$URL/jeton")" = 200
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$URL/admin")" = 200
           curl -fsS "$URL/.well-known/oauth-protected-resource/mcp" | jq -e --arg r "$URL/mcp" '.resource == $r' > /dev/null
           {
             echo "### Serveur distant déployé"

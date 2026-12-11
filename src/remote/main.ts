@@ -3,7 +3,8 @@
  * Serveur distant (Streamable HTTP) pour les connecteurs personnalisés Claude : claude.ai, Desktop, mobile, Cowork.
  * Utilisable aussi par tout autre client MCP (OAuth avec découverte et enregistrement dynamique, ou jeton personnel).
  * Variables : PUBLIC_URL (https://hôte public, sans /mcp), SERVER_SECRET (≥ 32 octets base64url), PORT (8080),
- * ACCESS_CODES (codes d'accès autorisés, voir access.ts ; vide = aucune connexion possible),
+ * ADMIN_CODES (codes administrateurs fixes, voir access.ts), CODES_SCW_SECRET_KEY + CODES_SCW_PROJECT_ID ou CODES_FILE
+ * (stockage des codes gérés depuis /admin, voir store.ts),
  * CIMD_TRUSTED_HOSTS (hôtes autorisés à publier un document client CIMD ; défaut claude.ai,claude.com),
  * RATE_LIMIT_OAUTH (requêtes/min par IP sur les pages OAuth, défaut 30), RATE_LIMIT_MCP (requêtes/min par connexion,
  * défaut 120), RATE_LIMIT_MCP_IP (requêtes/min par IP avant authentification, défaut 600),
@@ -26,7 +27,9 @@ import {
 } from "@modelcontextprotocol/server";
 import { type Credentials, env } from "../config.js";
 import { createServer, VERSION } from "../server.js";
-import { initAccess } from "./access.js";
+import { initAccess, initStore, noteUsage } from "./access.js";
+import { adminRoutes } from "./admin.js";
+import { backendFromEnv } from "./store.js";
 import { authorizeGet, authorizePost, jetonGet, jetonPost, readAccessToken, register, token, type OAuthSettings } from "./oauth.js";
 import { homePage } from "./pages.js";
 import { MODULE_SCOPES } from "./gate.js";
@@ -41,8 +44,11 @@ if (!publicUrl || !secret) {
 }
 initSecret(secret);
 try {
-  const n = initAccess(env("ACCESS_CODES"));
-  console.error(n ? `Codes d'accès : ${n} entrée(s).` : "ACCESS_CODES vide : aucune connexion ne peut être autorisée.");
+  const n = initAccess(env("ADMIN_CODES"));
+  const backend = backendFromEnv();
+  await initStore(backend);
+  console.error(`Codes administrateurs fixes : ${n}. Stockage des codes : ${backend?.label ?? "aucun (création de codes impossible depuis /admin)"}.`);
+  if (!n && !backend) console.error("Ni ADMIN_CODES ni stockage : aucune connexion ne peut être autorisée.");
 } catch (e) {
   console.error((e as Error).message);
   process.exit(1);
@@ -111,6 +117,15 @@ app.post("/register", oauthLimit, register);
 app.get("/authorize", oauthLimit, (req, res) => void authorizeGet(req, res, settings));
 app.post("/authorize", oauthLimit, sameOrigin, (req, res) => void authorizePost(req, res, settings));
 app.post("/token", oauthLimit, (req, res) => token(req, res, settings));
+// Administration des codes d'accès.
+const admin = adminRoutes(settings.issuer);
+app.get("/admin", oauthLimit, admin.get);
+app.post("/admin/connexion", oauthLimit, sameOrigin, admin.login);
+app.post("/admin/deconnexion", oauthLimit, sameOrigin, admin.logout);
+app.post("/admin/creer", oauthLimit, sameOrigin, (req, res) => void admin.create(req, res));
+app.post("/admin/remplacer", oauthLimit, sameOrigin, (req, res) => void admin.replace(req, res));
+app.post("/admin/revoquer", oauthLimit, sameOrigin, (req, res) => void admin.revoke(req, res));
+app.post("/admin/supprimer", oauthLimit, sameOrigin, (req, res) => void admin.remove(req, res));
 // Jeton personnel pour les clients MCP sans OAuth (en-tête Authorization fixe).
 app.get("/jeton", oauthLimit, (req, res) => jetonGet(req, res, settings));
 app.post("/jeton", oauthLimit, sameOrigin, (req, res) => void jetonPost(req, res, settings));
@@ -125,7 +140,10 @@ const ipLimit = rateLimit(Number(env("RATE_LIMIT_MCP_IP") ?? env("RATE_LIMIT_MCP
 const connLimit = rateLimit(Number(env("RATE_LIMIT_MCP") ?? 120), byConnection);
 const quota = dailyToolQuota(Number(env("QUOTA_JOUR") ?? 2000), byConnection);
 const usage: express.RequestHandler = (req, _res, next) => {
-  for (const t of toolCalls(req.body)) console.error(`[appel] ${byConnection(req)} ${t.replace(/[^\w.-]/g, "").slice(0, 60)}`);
+  const calls = toolCalls(req.body);
+  const e = req.auth?.extra as { u?: string; sid?: string } | undefined;
+  if (e?.u) noteUsage(e.u, e.sid ?? "?", calls.length);
+  for (const t of calls) console.error(`[appel] ${byConnection(req)} ${t.replace(/[^\w.-]/g, "").slice(0, 60)}`);
   next();
 };
 app.all("/mcp", ipLimit, requireAuth, connLimit, quota, usage, (req, res) => void nodeHandler(req, res, req.body));

@@ -6,7 +6,7 @@
  */
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:crypto";
 
-export type Purpose = "client" | "form" | "code" | "access" | "refresh" | "personal" | "cookie";
+export type Purpose = "client" | "form" | "code" | "access" | "refresh" | "personal" | "cookie" | "admin";
 
 let master: Buffer | undefined;
 export function initSecret(secret: string) {

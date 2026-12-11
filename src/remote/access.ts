@@ -1,20 +1,25 @@
 /**
  * Codes d'accès au serveur distant. Sans code valide, aucun jeton n'est délivré et aucun outil n'est utilisable.
  *
- * ACCESS_CODES (variable secrète) : entrées « identifiant:empreinte » séparées par des virgules, espaces ou retours
- * à la ligne. L'identifiant nomme une personne (prenom.nom) ou une organisation entière (org.copagex : un code
- * commun aux membres d'une organisation Claude Team, ou d'une équipe utilisant une autre IA). L'empreinte est le
- * SHA-256 (hexadécimal) du code normalisé ; le serveur ne connaît jamais les codes eux-mêmes.
- * Génération : `npm run code-acces -- prenom.nom`.
+ * Deux sources :
+ * - ADMIN_CODES (variable secrète) : codes administrateurs fixes, « identifiant:code » ou « identifiant:empreinte »
+ *   séparés par des virgules, espaces ou retours à la ligne. Le code peut être choisi librement (16 lettres ou
+ *   chiffres aléatoires au moins, casse et ponctuation ignorées) ; l'empreinte vient de `npm run code-acces -- prenom.nom`.
+ *   Ils ouvrent la page /admin (et le connecteur) ; non révocables depuis la page.
+ * - Le stockage des codes (store.ts : Scaleway Secret Manager ou fichier), géré depuis la page /admin : codes
+ *   nominatifs (prenom.nom) ou d'organisation (org.nom, un code commun aux membres d'une organisation Claude Team ou
+ *   d'une équipe utilisant une autre IA), avec révocation, remplacement et expiration à effet immédiat.
+ * Seules les empreintes SHA-256 des codes normalisés sont conservées, jamais les codes.
  *
- * Révocation : retirer l'entrée (ou la remplacer par un nouveau code) puis redéployer. Chaque jeton porte
- * l'identifiant et le début de l'empreinte du code qui l'a obtenu ; il est refusé dès que ce couple n'est plus actif.
+ * Chaque jeton porte l'identifiant et le début de l'empreinte du code qui l'a obtenu ; il est refusé dès que ce couple
+ * n'est plus actif (code révoqué, remplacé ou expiré).
  */
 import { createHash, randomInt, timingSafeEqual } from "node:crypto";
+import type { Backend, CodeRecord } from "./store.js";
 
 /** Alphabet sans caractères ambigus (0/O, 1/I/L). 16 caractères → 80 bits d'entropie. */
 const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-const ID = /^[a-z0-9][a-z0-9._-]{0,39}$/;
+export const ID_PATTERN = /^[a-z0-9][a-z0-9._-]{0,39}$/;
 const HASH = /^[0-9a-f]{64}$/;
 
 export type Identity = { u: string; k: string };
@@ -28,30 +33,120 @@ export function generateCode(): string {
   return `APF-${groups.join("-")}`;
 }
 
-let entries: { id: string; hash: Buffer }[] = [];
+const jourParis = () => new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" }); // AAAA-MM-JJ
 
-/** Lit ACCESS_CODES ; lève une erreur (sans afficher les valeurs) si une entrée est mal formée. */
+let admins: { id: string; h: string }[] = [];
+let records: CodeRecord[] = [];
+
+/** Lit ADMIN_CODES ; lève une erreur (sans afficher les valeurs) si une entrée est mal formée. */
 export function initAccess(raw: string | undefined): number {
   const list = (raw ?? "").split(/[\s,;]+/).filter(Boolean);
-  entries = list.map((e, i) => {
-    const [id, hash] = e.split(":");
-    if (!id || !hash || !ID.test(id) || !HASH.test(hash.toLowerCase())) {
-      throw new Error(`ACCESS_CODES : entrée n° ${i + 1} mal formée (attendu identifiant:empreinte SHA-256 hexadécimale).`);
-    }
-    return { id, hash: Buffer.from(hash.toLowerCase(), "hex") };
+  admins = list.map((e, i) => {
+    const at = e.indexOf(":");
+    const id = at > 0 ? e.slice(0, at) : "";
+    const value = at > 0 ? e.slice(at + 1) : "";
+    if (!ID_PATTERN.test(id)) throw new Error(`ADMIN_CODES : entrée n° ${i + 1} mal formée (attendu identifiant:code).`);
+    if (HASH.test(value.toLowerCase())) return { id, h: value.toLowerCase() };
+    if (normalize(value).length < 16) throw new Error(`ADMIN_CODES : code de l'entrée n° ${i + 1} trop court (16 lettres ou chiffres au moins).`);
+    return { id, h: hashCode(value) };
   });
-  return entries.length;
+  return admins.length;
 }
+
+export const fixedAdminIds = () => admins.map((a) => a.id);
+
+/** Code du stockage utilisable aujourd'hui ? */
+const usable = (r: CodeRecord) => !r.revoque && (!r.expire || r.expire >= jourParis());
+
+type Entry = { id: string; h: string; role: "user" | "admin" };
+const entries = (): Entry[] => [...admins.map((a) => ({ ...a, role: "admin" as const })), ...records.filter(usable).map((r) => ({ id: r.id, h: r.h, role: r.role }))];
 
 /** Vérifie un code saisi ; renvoie l'identité à inscrire dans les jetons. */
 export function verifyCode(code: string | undefined): Identity | undefined {
   if (!code || normalize(code).length < 12) return undefined;
   const h = createHash("sha256").update(normalize(code)).digest();
-  const hit = entries.find((e) => timingSafeEqual(e.hash, h));
-  return hit ? { u: hit.id, k: hit.hash.toString("hex").slice(0, 16) } : undefined;
+  const hit = entries().find((e) => timingSafeEqual(Buffer.from(e.h, "hex"), h));
+  return hit ? { u: hit.id, k: hit.h.slice(0, 16) } : undefined;
 }
+
+const find = (i: Partial<Identity> | undefined) => (i?.u && i.k ? entries().find((e) => e.id === i.u && e.h.startsWith(i.k!)) : undefined);
 
 /** Une identité portée par un jeton ou un cookie est-elle toujours autorisée ? */
 export function isActive(i: Partial<Identity> | undefined): i is Identity {
-  return !!i?.u && !!i.k && entries.some((e) => e.id === i.u && e.hash.toString("hex").startsWith(i.k!));
+  return !!find(i);
+}
+export const isAdmin = (i: Partial<Identity> | undefined): i is Identity => find(i)?.role === "admin";
+
+// ---------- Suivi d'usage (mémoire, remis à zéro au redémarrage) ----------
+
+const usage = new Map<string, { vu: number; jour: string; appels: number; connexions: Set<string> }>();
+export function noteUsage(u: string, sid: string, calls: number) {
+  const j = jourParis();
+  let x = usage.get(u);
+  if (!x || x.jour !== j) usage.set(u, (x = { vu: 0, jour: j, appels: 0, connexions: new Set() }));
+  x.vu = Date.now();
+  x.appels += calls;
+  x.connexions.add(sid);
+}
+export function usageOf(u: string) {
+  const x = usage.get(u);
+  const today = x?.jour === jourParis();
+  return { vu: x?.vu, appels: today ? x!.appels : 0, connexions: today ? x!.connexions.size : 0 };
+}
+
+// ---------- Stockage (page /admin) ----------
+
+let backend: Backend | undefined;
+let chain: Promise<unknown> = Promise.resolve();
+let lastError: string | undefined;
+let loadedAt: number | undefined;
+
+const serial = <T>(f: () => Promise<T>): Promise<T> => {
+  const p = chain.then(f);
+  chain = p.catch(() => undefined);
+  return p;
+};
+
+/** Relit le stockage ; en cas d'échec, conserve la dernière liste connue. */
+export function refreshStore(): Promise<void> {
+  if (!backend) return Promise.resolve();
+  const b = backend;
+  return serial(async () => {
+    try {
+      records = await b.read();
+      loadedAt = Date.now();
+      lastError = undefined;
+    } catch (e) {
+      lastError = (e as Error).message;
+      console.error(`[codes] lecture du stockage impossible (dernière liste conservée) : ${lastError}`);
+    }
+  });
+}
+
+export async function initStore(b: Backend | undefined, refreshMs = 60_000) {
+  backend = b;
+  if (!b) return;
+  await refreshStore();
+  setInterval(() => void refreshStore(), refreshMs).unref();
+}
+
+export const storeStatus = () => ({ label: backend?.label, loaded: loadedAt !== undefined, loadedAt, error: lastError });
+export const listRecords = () => records.map((r) => ({ ...r, actif: usable(r) }));
+
+/**
+ * Modifie la liste à partir de la version stockée la plus récente, l'écrit, puis l'applique en mémoire.
+ * `f` lève une erreur métier (message affiché) ou renvoie une valeur ; aucune modification en cas d'échec.
+ */
+export function mutate<T>(f: (list: CodeRecord[]) => T): Promise<T> {
+  if (!backend) return Promise.reject(new Error("Aucun stockage des codes configuré (CODES_SCW_SECRET_KEY ou CODES_FILE)."));
+  const b = backend;
+  return serial(async () => {
+    const list = await b.read();
+    const result = f(list);
+    await b.write(list);
+    records = list;
+    loadedAt = Date.now();
+    lastError = undefined;
+    return result;
+  });
 }

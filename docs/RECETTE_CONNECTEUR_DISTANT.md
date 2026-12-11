@@ -27,11 +27,15 @@ Tests automatisés (`scripts/test-acces.ts`, `scripts/remote-e2e.ts`) : OK le 11
 | 11 | Code valide saisi en minuscules ou avec espaces | Accepté | OK (automatisé) |
 | 12 | Reconnexion sur le même navigateur | Code non redemandé (« Accès déjà vérifié ») | OK (automatisé) ; à confirmer en ligne |
 | 13 | Organisation Team : deux membres avec le même code commun | Chacun sa connexion et ses clés ; journal avec deux identifiants de connexion distincts | À tester |
-| 14 | Code retiré de `ACCESS_CODES` puis redéploiement | Appels refusés, rafraîchissement refusé, page de connexion refuse le code | Automatisé (unitaire) ; à tester en ligne |
+| 14 | Révocation depuis /admin | Appels, jeton personnel et rafraîchissement refusés immédiatement ; page de connexion refuse le code | OK (automatisé) ; à tester en ligne |
 | 15 | Appel `/mcp` sans jeton (outil libre, initialize) | 401 | OK (automatisé, vérifié aussi au déploiement) |
 | 16 | Autre IA avec OAuth (enregistrement dynamique) | Page de connexion Khétys, puis outils utilisables | À tester avec le client retenu |
 | 17 | Client sans OAuth avec jeton personnel `/jeton` | Outils utilisables avec l'en-tête `Authorization: Bearer` | OK (automatisé) ; à tester avec le client retenu |
 | 18 | Quota journalier atteint | Message « Quota journalier atteint » transmis à l'IA | OK (automatisé, `QUOTA_JOUR=3`) |
+| 19 | /admin : connexion avec code administrateur fixe, création d'un code personne et d'un code organisation | Code affiché une fois avec message prêt à envoyer ; code utilisateur refusé sur /admin | OK (automatisé, stockage fichier) ; à tester en ligne |
+| 20 | Premier code créé en production | Secret `api-publiques-fr-codes` créé dans Secret Manager ; code utilisable après redémarrage du conteneur | À tester |
+| 21 | Remplacement d'un code | Ancien code et ses connexions refusés, nouveau code accepté | OK (automatisé) |
+| 22 | Code avec date d'expiration passée | Refusé ; présenté dans « Codes révoqués ou expirés » | OK (unitaire) |
 
 ## Anomalies
 

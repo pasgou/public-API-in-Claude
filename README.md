@@ -92,7 +92,8 @@ Image Docker autonome (`Dockerfile`), sans base de données. Variables :
 | `SERVER_SECRET` | Clé de chiffrement des jetons, ≥ 32 octets aléatoires en base64url (`openssl rand -base64 48`). À conserver dans un coffre ; la changer déconnecte tous les utilisateurs |
 | `PORT` | Port d'écoute (défaut 8080) |
 | `CIMD_TRUSTED_HOSTS` | Hôtes autorisés à publier un document client CIMD (défaut `claude.ai,claude.com`) |
-| `ACCESS_CODES` | Codes d'accès autorisés : entrées `identifiant:empreinte` séparées par des virgules ou des retours à la ligne (voir « Contrôle d'accès »). Vide : aucune connexion possible |
+| `ADMIN_CODES` | Codes administrateurs fixes de la page `/admin` : `identifiant:code` ou `identifiant:empreinte`, séparés par des virgules ou des retours à la ligne (voir « Contrôle d'accès ») |
+| `CODES_SCW_SECRET_KEY`, `CODES_SCW_PROJECT_ID` | Stockage des codes créés depuis `/admin` dans Scaleway Secret Manager (`CODES_SCW_REGION`, `CODES_SECRET_NAME` facultatifs) ; ou `CODES_FILE` (fichier JSON) |
 | `RATE_LIMIT_OAUTH` / `RATE_LIMIT_MCP` / `RATE_LIMIT_MCP_IP` | Requêtes par minute : par IP sur les pages OAuth (30), par connexion sur `/mcp` (120), par IP sur `/mcp` avant authentification (600) |
 | `QUOTA_JOUR` | Appels d'outils par connexion et par jour, remis à zéro à minuit heure de Paris (2000) |
 
@@ -101,24 +102,30 @@ docker build -t api-publiques-fr .
 ```
 
 ```bash
-docker run -d -p 8080:8080 -e PUBLIC_URL=https://mcp.exemple.fr -e SERVER_SECRET=... -e ACCESS_CODES=... api-publiques-fr
+docker run -d -p 8080:8080 -e PUBLIC_URL=https://mcp.exemple.fr -e SERVER_SECRET=... -e ADMIN_CODES=... -e CODES_FILE=/data/codes.json -v apf-data:/data api-publiques-fr
 ```
 
 ### Contrôle d'accès
 
-Le serveur n'accepte que des appels porteurs d'un jeton, et ne délivre un jeton qu'après saisie d'un code d'accès valide sur sa page de connexion (`/authorize` pour Claude et les clients OAuth, `/jeton` pour les clients sans OAuth). Le code est vérifié avant tout test d'identifiants.
+Le serveur n'accepte que des appels porteurs d'un jeton, et ne délivre un jeton qu'après saisie d'un code d'accès valide sur sa page de connexion (`/authorize` pour Claude et les clients OAuth, `/jeton` pour les clients sans OAuth). Le code est vérifié avant tout test d'identifiants. Seules les empreintes SHA-256 des codes sont conservées.
 
-**Créer un code** (une personne, ou une organisation entière : un code commun aux membres d'une organisation Claude Team ou d'une équipe utilisant une autre IA) :
+**Gestion courante : page `https://<serveur>/admin`**, depuis n'importe quel navigateur, sans terminal ni GitHub :
+- connexion avec un code administrateur (session de 8 h) ;
+- **créer** un code pour une personne (`prenom.nom`) ou une organisation (`org.nom`, code commun aux membres d'une organisation Claude Team ou d'une équipe utilisant une autre IA), avec note, expiration et rôle administrateur facultatifs. Le code (`APF-XXXX-XXXX-XXXX-XXXX`, 80 bits aléatoires) s'affiche une seule fois, avec un message prêt à envoyer (URL, marche à suivre pour Claude, Team et les autres IA) ;
+- **remplacer** (code divulgué ou perdu), **révoquer**, **réactiver**, **supprimer** : effet immédiat, sans redéploiement. Les jetons obtenus avec un code révoqué, remplacé ou expiré sont refusés à la requête suivante et ne se rafraîchissent plus ;
+- suivi : dernier appel, appels du jour et connexions distinctes par code (depuis le dernier redémarrage).
 
-```bash
-npm run code-acces -- prenom.nom
-```
+Code nominatif ou code d'organisation : un code commun est plus simple à diffuser dans une organisation Team, mais se révoque pour tous ses membres à la fois. Chaque membre garde sa propre connexion, ses propres clés et ses propres limites. Préférer des codes nominatifs dès qu'il faut couper l'accès d'une seule personne.
 
-La commande affiche le code (`APF-XXXX-XXXX-XXXX-XXXX`, 80 bits aléatoires), à remettre par un canal sûr, et la ligne `identifiant:empreinte` à ajouter au secret GitHub `ACCESS_CODES` (une ligne par code). Le serveur ne connaît que les empreintes SHA-256. Relancer ensuite le workflow « Deploy Scaleway ».
+**Stockage des codes : Scaleway Secret Manager**, un secret `api-publiques-fr-codes` (créé au premier code), une version par modification, la précédente supprimée. Le serveur le relit chaque minute ; en cas d'indisponibilité, il garde la dernière liste lue et la page /admin le signale. À un redémarrage pendant une panne de Secret Manager, seuls les administrateurs fixes fonctionnent jusqu'au rétablissement. Variables : `CODES_SCW_SECRET_KEY`, `CODES_SCW_PROJECT_ID`, `CODES_SCW_REGION` (défaut `fr-par`), `CODES_SECRET_NAME`. Hors Scaleway : `CODES_FILE` (fichier JSON sur un disque persistant).
 
-**Retirer un accès** : supprimer la ligne du secret, puis relancer le déploiement. Dès le redémarrage, les jetons obtenus avec ce code (connexions Claude, autres IA, jetons personnels) sont refusés et ne peuvent plus être rafraîchis. Pour remplacer un code divulgué sans changer l'identifiant, générer un nouveau code pour le même identifiant : les jetons de l'ancien code sont refusés.
+**Mise en place, une seule fois :**
+1. Choisir son code administrateur : 16 lettres ou chiffres aléatoires au moins (générateur d'un gestionnaire de mots de passe ; casse, espaces et tirets ignorés). Le conserver dans le gestionnaire.
+2. GitHub → Settings → Secrets and variables → Actions → New repository secret : `ADMIN_CODES`, valeur `prenom.nom:code-choisi` (une ligne par administrateur fixe). Sans terminal ; `npm run code-acces -- prenom.nom` reste possible pour ne stocker qu'une empreinte.
+3. Console Scaleway → IAM : créer une application dédiée, lui donner les droits Secret Manager sur le projet (lecture, création de secrets et de versions, suppression de versions), générer une clé d'API ; enregistrer sa clé secrète dans le secret GitHub `CODES_SCW_SECRET_KEY`.
+4. Relancer le workflow « Deploy Scaleway ».
 
-Code d'organisation ou codes nominatifs : un code commun est plus simple à diffuser dans une organisation Team, mais se révoque pour tous ses membres à la fois et ne permet pas de distinguer les personnes dans le journal (chaque connexion y a cependant son propre identifiant, et ses propres limites). Préférer des codes nominatifs dès qu'il faut couper l'accès d'une seule personne.
+Les administrateurs fixes (`ADMIN_CODES`) restent valables même si Secret Manager est indisponible et ne se révoquent qu'en modifiant le secret GitHub puis en redéployant. D'autres administrateurs peuvent être créés depuis /admin (case « Administrateur ») et s'y révoquent.
 
 ### Déploiement automatique sur Scaleway (GitHub Action)
 
@@ -127,12 +134,12 @@ Workflow `.github/workflows/deploy-scaleway.yml` : lancé après chaque release 
 Mise en place, une seule fois :
 1. Console Scaleway → IAM : créer une application dédiée au déploiement, lui donner les droits de gestion de Container Registry et de Serverless Containers sur le projet, puis générer une clé d'API pour cette application.
 2. GitHub → Settings → Secrets and variables → Actions → Secrets : `SCW_ACCESS_KEY`, `SCW_SECRET_KEY`, `SCW_DEFAULT_PROJECT_ID`, `SCW_DEFAULT_ORGANIZATION_ID`.
-3. Créer le secret `ACCESS_CODES` (voir « Contrôle d'accès ») : sans lui, le workflow s'arrête avant de modifier le conteneur.
+3. Créer les secrets `ADMIN_CODES` (obligatoire : sans lui, le workflow s'arrête avant de modifier le conteneur) et `CODES_SCW_SECRET_KEY` (voir « Contrôle d'accès »).
 4. Lancer le workflow. Au premier passage, il crée le registre privé, l'espace de conteneurs et le conteneur, et génère `SERVER_SECRET` directement dans Scaleway (secret jamais stocké dans GitHub). Le résumé de l'exécution donne l'URL à saisir dans Claude.
 
 Domaine personnalisé (facultatif) : créer chez le registraire un enregistrement DNS CNAME du sous-domaine voulu vers l'adresse Scaleway du conteneur (affichée dans le résumé du workflow), renseigner la variable GitHub `PUBLIC_URL` (ex. `https://mcp.exemple.fr`), puis relancer le workflow : il vérifie le CNAME, rattache le domaine au conteneur, attend le certificat TLS et bascule l'URL publique. Changer d'URL publique invalide les connexions existantes : chaque utilisateur supprime et recrée le connecteur dans Claude.
 
-Chaque déploiement : image étiquetée par commit, contrôle Trivy (vulnérabilités hautes et critiques corrigeables bloquantes), mise à jour du conteneur, puis vérification que `/health` renvoie le commit attendu, que `/mcp` répond 401 sans jeton (outils libres compris), que `/jeton` répond et que les métadonnées OAuth sont cohérentes.
+Chaque déploiement : image étiquetée par commit, contrôle Trivy (vulnérabilités hautes et critiques corrigeables bloquantes), mise à jour du conteneur, puis vérification que `/health` renvoie le commit attendu, que `/mcp` répond 401 sans jeton (outils libres compris), que `/jeton` et `/admin` répondent et que les métadonnées OAuth sont cohérentes.
 
 Exploitation :
 - **Surveillance** (workflow « Surveillance ») : `/health` toutes les 30 minutes, 3 essais ; en cas d'échec, une issue « Serveur distant injoignable » est ouverte (GitHub prévient par courriel), puis fermée au rétablissement.
@@ -145,7 +152,7 @@ Le serveur doit être joignable en HTTPS depuis Internet (terminaison TLS par l'
 - Accès réservé : code d'accès obligatoire, jeton exigé pour tout appel `/mcp`, révocation par code (voir « Contrôle d'accès »).
 - Anti-abus : limitation de débit par IP avant authentification puis par connexion (chaque membre d'une organisation a ses propres limites, même avec un code commun), quota journalier d'appels d'outils par connexion, plafonds communs par service amont sous les quotas publiés par IP (Recherche d'entreprises 6 req/s, géocodage 40 req/s et autocomplétion 8 req/s, INSEE BDM 25 req/min, autres hôtes 20 req/s) avec attente de 20 s au plus.
 - Durcissement : contrôle `Origin` des formulaires de connexion, aucune journalisation d'en-tête, de code ni d'identifiant d'administration, image exécutée en utilisateur non-root et compatible avec un système de fichiers en lecture seule.
-- Limites assumées : la révocation d'un code prend effet au redéploiement ; un jeton ne peut pas être révoqué seul, sans son code (révoquer alors la clé côté INSEE / PISTE / INPI, ou changer `SERVER_SECRET`, ce qui déconnecte tout le monde) ; les limites, quotas et l'anti-rejeu des codes d'autorisation sont en mémoire (une instance, remis à zéro au redémarrage).
+- Limites assumées : un jeton ne peut pas être révoqué seul, sans son code (révoquer alors la clé côté INSEE / PISTE / INPI, ou changer `SERVER_SECRET`, ce qui déconnecte tout le monde) ; les limites, quotas et l'anti-rejeu des codes d'autorisation sont en mémoire (une instance, remis à zéro au redémarrage).
 
 ## Développement
 
@@ -168,7 +175,7 @@ npm run pack:cli
 `pack:cli` construit le paquet d'installation (`install.sh`, `install.ps1` en UTF-8 avec BOM, contrôlé à la construction). Essai isolé : dézipper puis `HOME=$(mktemp -d) sh install.sh`, puis vérifier `HOME=… claude mcp get api-publiques-fr` (« Connected »). `install.ps1` n'a pas encore été exécuté sur un vrai Windows.
 
 ```bash
-PUBLIC_URL=http://localhost:8080 SERVER_SECRET=$(openssl rand -base64 48) ACCESS_CODES="dev:<empreinte>" npm run start:remote
+PUBLIC_URL=http://localhost:8080 SERVER_SECRET=$(openssl rand -base64 48) ADMIN_CODES="dev:<code de 16 caractères>" CODES_FILE=/tmp/codes.json npm run start:remote
 ```
 
 ```bash
